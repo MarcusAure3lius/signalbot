@@ -1,6 +1,0 @@
---prefer-binary
-yfinance
-vaderSentiment
-pandas
-numpy
-aiohttp>=3.9
