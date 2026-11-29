@@ -1,0 +1,4 @@
+{
+  "_help": "Add a position when you take a BUY. initial_stop = the stop the bot gave you. profile = conservative / balanced / aggressive, setup = the setup name (RSI2 trades use the 5-day-average exit). Remove it when you sell.",
+  "positions": []
+}
