@@ -220,18 +220,28 @@ async def api_state(_):
 
 
 async def api_chart(request):
-    """Daily bars + averages + RSI for one ticker (from the last scan)."""
+    """Live chart for one ticker, pulled from Yahoo Finance when asked (cached 15 s).
+    Falls back to the last scan's daily chart if Yahoo can't be reached."""
+    import charts
     t = request.query.get("t", "").upper()
+    rng = request.query.get("r", "3m")
+    if not t or len(t) > 8 or not all(ch.isalnum() or ch in "^-." for ch in t):
+        return web.json_response({"ok": False, "error": "Bad ticker"}, status=400)
+    try:
+        return web.json_response(await asyncio.to_thread(charts.fetch, t, rng))
+    except Exception as e:
+        live_err = str(e)
     p = os.path.join(OUT, "charts.json")
     try:
         mt = os.path.getmtime(p)
+        if mt != _charts["mtime"]:
+            _charts.update(mtime=mt, data=read_json(p, {}) or {})
     except OSError:
-        return web.json_response({"ok": False, "error": "No chart data yet. Run a scan."}, status=404)
-    if mt != _charts["mtime"]:
-        _charts.update(mtime=mt, data=read_json(p, {}) or {})
-    if t not in _charts["data"]:
-        return web.json_response({"ok": False, "error": f"No chart for {t}"}, status=404)
-    return web.json_response({"ok": True, "ticker": t, **_charts["data"][t]})
+        pass
+    if t in _charts["data"]:
+        return web.json_response({"ok": True, "ticker": t, "range": "3m", "intraday": False, "stale": True,
+                                  "source": f"last scan (live prices unavailable: {live_err})", **_charts["data"][t]})
+    return web.json_response({"ok": False, "error": f"Couldn't load {t}: {live_err}"}, status=502)
 
 
 async def api_scan(request):

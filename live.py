@@ -257,10 +257,18 @@ def run_once(feed, prof_key, now, direction=None):
                              "price": plan["entry"], "stop": plan["stop"], "target": plan["target"],
                              "shares": plan["shares"], "stale": bool(stale)})
     previews.sort(key=lambda x: (not x["would_buy"], -x["score"]))
+    quotes = {}
+    for t, (df, ts, stale) in frames.items():
+        if len(df) >= 2:
+            last, prev = float(df["Close"].iloc[-1]), float(df["Close"].iloc[-2])
+            quotes[t] = {"price": round(last, 2), "change_pct": round(100 * (last / prev - 1), 2),
+                         "day": df.index[-1].strftime("%Y-%m-%d"), "time": ts.strftime("%H:%M") if ts is not None else "",
+                         "stale": bool(stale)}
     return {"time": now.strftime("%Y-%m-%d %H:%M:%S %Z"), "profile": prof["label"], "direction": direction,
             "market": {"risk_on": bool(risk_on), "notes": notes, "short_ok": bool(short_ok),
                        "short_notes": short_notes, "vix": vix, "qqq": round(float(ir["Close"]), 2)},
-            "stale": bool(stale_any), "positions": pos_rows, "previews": previews, "intraday": day}
+            "stale": bool(stale_any), "positions": pos_rows, "previews": previews, "intraday": day,
+            "quotes": quotes}
 
 
 # ------------------------------------------------------------------ output

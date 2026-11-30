@@ -7,7 +7,9 @@ A 🔥 flame flickers on any ticker that's hot on social media right now.
 
 Every card shows: price and day change, RSI, next earnings date (yellow inside 14 days, red inside 5),
 quality score, a 3-month mini chart, and **every reason it isn't a trade**, in plain English with the
-actual numbers. Click the ticker or CHART for a full chart: candles, 20/50/200-day averages, volume,
+actual numbers. Card prices update live during the day. Click the ticker or CHART for a live chart pulled from Yahoo Finance
+(1D and 5D intraday candles with VWAP, 3M and 1Y daily candles incl. today's), refreshing every 20 s, plus an
+"Open on TradingView" button. candles, 20/50/200-day averages, volume,
 RSI, past earnings (with EPS surprise), and the entry / stop / target lines, plus a technical read,
 analyst view, fundamentals, social buzz and headlines.
 
