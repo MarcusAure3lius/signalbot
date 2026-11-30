@@ -76,7 +76,8 @@ def backtest_stale():
     p = os.path.join(OUT, "backtest.json")
     if not os.path.exists(p) or time.time() - os.path.getmtime(p) > 6 * 86400:
         return True
-    return "profiles_short" not in (read_json(p, {}) or {})      # made by a version without shorts
+    bt = read_json(p, {}) or {}
+    return "profiles_short" not in bt or "intraday" not in bt   # made by an older version
 
 
 async def run_scan(with_backtest=None):
@@ -260,7 +261,7 @@ async def api_settings(request):
                     v = max(10, v)
                 if k == "ACCOUNT_SIZE" and v < 100:
                     return web.json_response({"ok": False, "error": "Account size looks too small"}, status=400)
-            if k == "AUTO_UPDATE":
+            if k in ("AUTO_UPDATE", "INTRADAY_ALERTS"):
                 v = bool(v)
             if k == "NTFY_TOPIC":
                 v = "".join(ch for ch in str(v).strip() if ch.isalnum() or ch in "-_")[:64]
@@ -292,6 +293,8 @@ async def api_add_position(request):
         side = b.get("side") or "long"
         if side not in ("long", "short"):
             raise ValueError("Side must be long or short")
+        kind = "intraday" if b.get("kind") == "intraday" else "swing"
+        target = _num(b, "target", required=False)
         entry, stop, shares = _num(b, "entry"), _num(b, "stop"), _num(b, "shares")
         if side == "long" and stop >= entry:
             raise ValueError("For a buy, the stop has to be below the entry price")
@@ -305,10 +308,18 @@ async def api_add_position(request):
     except ValueError as e:
         return web.json_response({"ok": False, "error": str(e)}, status=400)
     rows = [p for p in positions() if p["ticker"] != t]
-    rows.append({"ticker": t, "side": side, "entry": round(entry, 2), "shares": int(shares), "stop": round(stop, 2),
-                 "initial_stop": round(stop, 2), "entry_date": d, "profile": prof,
-                 "setup": (b.get("setup") or "-")[:20]})
+    row = {"ticker": t, "side": side, "entry": round(entry, 2), "shares": int(shares), "stop": round(stop, 2),
+           "initial_stop": round(stop, 2), "entry_date": d, "profile": prof,
+           "setup": (b.get("setup") or "-")[:20], "kind": kind}
+    if target:
+        row["target"] = round(target, 2)
+    rows.append(row)
     save_positions(rows)
+    if kind == "intraday":                      # count it toward the 3-in-5-days day-trade limit
+        dd = read_json(POS_FILE, {}) or {}
+        dd["day_trade_log"] = (dd.get("day_trade_log") or [])[-30:] + [d]
+        with open(POS_FILE, "w") as f:
+            json.dump(dd, f, indent=2)
     asyncio.create_task(run_scan(False))
     return web.json_response({"ok": True})
 

@@ -228,6 +228,11 @@ def main():
                  f"{C.SLIPPAGE*100:.2f}% slippage per side, no commissions or short borrow fees. Account stats "
                  f"replay the trades with the position and weekly limits; simple (non-compounded) returns."),
     })
+    try:
+        import intraday
+        res["intraday"] = intraday.backtest()
+    except Exception as e:
+        res["intraday"] = {"error": str(e)}
     os.makedirs(OUT, exist_ok=True)
     with open(os.path.join(OUT, "backtest.json"), "w") as f:
         json.dump(res, f, indent=1)

@@ -122,6 +122,27 @@ def provisional(daily, bars, now):
 
 
 # ------------------------------------------------------------------ checks
+def check_day_position(pos, df, now):
+    """A day trade: stop, gap-fill target, and out before the close."""
+    r = df.iloc[-1]
+    entry, stop = float(pos["entry"]), float(pos["stop"])
+    target = float(pos.get("target") or entry)
+    price, low, high = float(r["Close"]), float(r["Low"]), float(r["High"])
+    risk = entry - float(pos.get("initial_stop", stop))
+    out = {"ticker": pos["ticker"], "side": "long", "kind": "intraday", "price": round(price, 2), "entry": entry,
+           "stop": stop, "target": round(target, 2), "r": round((price - entry) / risk, 2) if risk > 0 else 0,
+           "pnl": round((price - entry) * float(pos.get("shares", 0)), 2), "alerts": []}
+    if price <= stop or low <= stop:
+        out["alerts"].append(("SELL", f"day trade STOP {stop:.2f} touched (price {price:.2f})"))
+    elif high >= target or price >= target:
+        out["alerts"].append(("SELL", f"day trade TARGET {target:.2f} hit: the gap filled"))
+    elif pos.get("entry_date") and pos["entry_date"] < now.date().isoformat():
+        out["alerts"].append(("SELL", "day trade still open from a previous day: sell it"))
+    elif now.weekday() < 5 and (now.hour, now.minute) >= (15, 45) and now.hour < 16:
+        out["alerts"].append(("SELL", "day trade: sell before the close (3:55pm)"))
+    return out
+
+
 def check_position(pos, df, prof):
     r = df.iloc[-1]
     side = pos.get("side", "long")
@@ -181,8 +202,25 @@ def run_once(feed, prof_key, now, direction=None):
     pos_rows = []
     for p in positions:
         if p["ticker"] in frames:
+            if p.get("kind") == "intraday":
+                pos_rows.append(check_day_position(p, frames[p["ticker"]][0], now))
+                continue
             pp = C.PROFILES.get(p.get("profile") or prof_key, prof)
             pos_rows.append(check_position(p, frames[p["ticker"]][0], pp))
+
+    # day trades: gap-down rebound on today's 5-minute bars
+    try:
+        import intraday
+        from scan import HERE
+        log = []
+        try:
+            with open(os.path.join(HERE, "positions.json")) as f:
+                log = json.load(f).get("day_trade_log", [])
+        except (OSError, ValueError):
+            pass
+        day = intraday.scan_session(feed.daily, bars, now, C.ACCOUNT_SIZE, log)
+    except Exception as ex:
+        day = {"error": str(ex), "rows": []}
 
     previews = []
     held = {p["ticker"] for p in positions}
@@ -222,7 +260,7 @@ def run_once(feed, prof_key, now, direction=None):
     return {"time": now.strftime("%Y-%m-%d %H:%M:%S %Z"), "profile": prof["label"], "direction": direction,
             "market": {"risk_on": bool(risk_on), "notes": notes, "short_ok": bool(short_ok),
                        "short_notes": short_notes, "vix": vix, "qqq": round(float(ir["Close"]), 2)},
-            "stale": bool(stale_any), "positions": pos_rows, "previews": previews}
+            "stale": bool(stale_any), "positions": pos_rows, "previews": previews, "intraday": day}
 
 
 # ------------------------------------------------------------------ output
@@ -299,6 +337,15 @@ def report(res):
     for p in res["positions"]:
         for kind, msg in p["alerts"]:
             notify(kind, f"{p['ticker']}: {msg}")
+    if getattr(C, "INTRADAY_ALERTS", True):
+        for d in (res.get("intraday") or {}).get("rows", []):
+            if d.get("status") == "BUY NOW" and d.get("plan") and not d.get("pdt_block"):
+                p = d["plan"]
+                notify("DAY TRADE", f"{d['ticker']}: gapped down {abs(d['gap_pct']):.1f}% and reclaimed VWAP. Buy ~{p['entry']:.2f}, "
+                                    f"stop {p['stop']:.2f}, target {p['target']:.2f} (gap fill), {p['shares']} sh, out by 3:55pm")
+            elif d.get("status") == "WAITING":
+                notify("DAY WATCH", f"{d['ticker']}: gapped down {abs(d['gap_pct']):.1f}% in an uptrend. "
+                                    "Watching for a 5-min close back above VWAP before 11:30")
     for s in res["previews"]:
         if s["would_buy"]:
             word = "BUY PREVIEW" if s["side"] == "long" else "SHORT PREVIEW"

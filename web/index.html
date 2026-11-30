@@ -16,6 +16,7 @@
   --mono:"JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--mono);font-size:13px;line-height:1.45;-webkit-font-smoothing:antialiased}
 body{background-image:radial-gradient(circle at 50% -20%, #0C1A2B 0%, transparent 55%);min-height:100vh}
 button,input,select{font:inherit;color:inherit}
@@ -33,6 +34,7 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px
 .seg button{padding:7px 12px;font-size:11px;font-weight:700;letter-spacing:.06em;color:var(--muted)}
 .seg button[aria-pressed=true]{background:var(--panel2);color:var(--text);box-shadow:inset 0 -2px 0 var(--green)}
 .seg button[data-s=ultra][aria-pressed=true]{box-shadow:inset 0 -2px 0 var(--red)}
+.seg button[data-s=day][aria-pressed=true]{box-shadow:inset 0 -2px 0 var(--orange)}
 .seg button[data-d=short][aria-pressed=true]{box-shadow:inset 0 -2px 0 var(--purple)}
 .seg button[data-d=both][aria-pressed=true]{box-shadow:inset 0 -2px 0 var(--blue)}
 .mkt{padding:5px 10px;border-radius:6px;font-weight:700;font-size:11.5px;border:1px solid currentColor}
@@ -101,6 +103,15 @@ main{max-width:1320px;margin:0 auto;padding:12px 16px 48px}
 .empty{color:var(--muted);padding:10px 2px}
 .acts{display:flex;gap:6px;flex-wrap:wrap}
 
+/* --- day trades --- */
+.daybox{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--orange);border-radius:8px;padding:10px 14px;margin:0 0 6px;font-size:12px;line-height:1.6}
+.daybox b{color:var(--text)} .daybox ol{margin:4px 0;padding-left:18px}
+.daystats{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:4px;color:var(--muted)}
+.daystats b{font-variant-numeric:tabular-nums}
+.card.d-buy{--c:var(--green);background:linear-gradient(180deg,#14E58E1F,var(--panel) 70%)}
+.card.d-play{--c:var(--blue)} .card.d-wait,.card.d-pre{--c:var(--yellow)} .card.d-done{--c:var(--faint)} .card.d-no{--c:var(--red)}
+.card.d-no .body,.card.d-done .body{opacity:.85}
+@media (prefers-reduced-motion:no-preference){.card.d-buy .chip{animation:pulse 1.6s ease-in-out infinite}}
 /* --- the little fire on hot tickers --- */
 .fire{position:absolute;top:-12px;right:10px;width:20px;height:26px;pointer-events:auto;cursor:help;filter:drop-shadow(0 0 6px #FF7A1Acc)}
 .fire i{position:absolute;bottom:0;left:50%;transform-origin:50% 100%;border-radius:50% 50% 45% 45% / 65% 65% 35% 35%}
@@ -173,7 +184,7 @@ details ul{line-height:1.7;padding-left:18px}
 <header>
   <div class="brand"><div class="logo">SB</div><div><b>signalbot</b><small id="ver">-</small></div></div>
   <div class="seg" id="styleSeg" role="group" aria-label="Trading mode">
-    <button data-s="conservative">CONSERVATIVE</button><button data-s="balanced">BALANCED</button><button data-s="aggressive">AGGRESSIVE</button><button data-s="ultra">ULTRA</button>
+    <button data-s="conservative">CONSERVATIVE</button><button data-s="balanced">BALANCED</button><button data-s="aggressive">AGGRESSIVE</button><button data-s="ultra">ULTRA</button><button data-s="day">DAY TRADE</button>
   </div>
   <div class="seg" id="dirSeg" role="group" aria-label="Direction">
     <button data-d="long">LONG</button><button data-d="short">SHORT</button><button data-d="both">BOTH</button>
@@ -192,7 +203,7 @@ details ul{line-height:1.7;padding-left:18px}
 
   <div class="top">
     <h1 id="title">Picks</h1>
-    <div class="legend">
+    <div class="legend" id="legend">
       <span><i style="background:var(--blue)"></i>Strong buy</span>
       <span><i style="background:var(--green)"></i>Buy</span>
       <span><i style="background:var(--purple)"></i>Short</span>
@@ -218,7 +229,7 @@ details ul{line-height:1.7;padding-left:18px}
             <label class="f">STOP<input name="stop" type="number" step="0.01" required></label>
             <label class="f">DATE<input name="entry_date" type="date"></label>
             <label class="f">MODE<select name="profile"><option value="conservative">Conservative</option><option value="balanced">Balanced</option><option value="aggressive">Aggressive</option><option value="ultra">Ultra</option></select></label>
-            <input type="hidden" name="setup">
+            <input type="hidden" name="setup"><input type="hidden" name="kind"><input type="hidden" name="target">
             <button class="btn go" type="submit">ADD</button>
           </form>
         </details>
@@ -246,6 +257,7 @@ details ul{line-height:1.7;padding-left:18px}
         <label class="f">LIVE CHECK EVERY (SEC)<input name="LIVE_POLL_SECONDS" type="number" min="10" step="1"></label>
         <label class="f">PHONE TOPIC (NTFY)<input name="NTFY_TOPIC" style="width:190px" placeholder="your-secret-topic"></label>
         <label class="f">AUTO-UPDATE<select name="AUTO_UPDATE"><option value="true">On</option><option value="false">Off</option></select></label>
+        <label class="f">DAY-TRADE ALERTS<select name="INTRADAY_ALERTS"><option value="true">On</option><option value="false">Off</option></select></label>
         <button class="btn go" type="submit">SAVE</button>
       </form>
       <div class="row"><button class="btn small" id="btBtn">RE-RUN BACKTEST</button><button class="btn small" id="chkBtn">CHECK FOR UPDATES</button><button class="btn small" id="folderBtn">OPEN BOT FOLDER</button></div>
@@ -268,6 +280,7 @@ details ul{line-height:1.7;padding-left:18px}
         <li><b>Holding period:</b> every signal is a swing trade held about 1 to 3 weeks, never long-term. Each one has a sell-by date: you're out at the target, at the stop, or on that date, whichever comes first. Max hold: 3 weeks in Conservative and Balanced, 2 weeks in Aggressive, 1 week in Ultra. Conservative and Balanced skip stocks with earnings inside the hold; Aggressive and Ultra move the sell-by date to before earnings.</li>
         <li><b>Modes:</b> Conservative (0.5% risk, strict market filter), Balanced (1%, only leaders that aren't stretched), Aggressive (1.5%, more setups), Ultra (+5% scalps: 3% stop, out within 1 week).</li>
         <li><b>SQQQ</b> rises when the Nasdaq falls, so it can only signal while QQQ is below its 50-day. TQQQ and SQQQ are 3x daily ETFs: hold them for days, not weeks, and they are never shorted.</li>
+        <li><b>Day trade tab:</b> the gap-down rebound. An uptrending watchlist stock gaps down 3.5%+, then a 5-minute candle closes back above VWAP between 9:45 and 11:30; stop under the day's low, target yesterday's close, out by 3:55pm. Gap-and-go and opening-range breakouts were tested and dropped.</li>
         <li>The bot never places trades.</li>
       </ul>
     </div>
@@ -290,7 +303,7 @@ details ul{line-height:1.7;padding-left:18px}
 <script>
 const $ = (id) => document.getElementById(id);
 const P = { conservative: 'c', balanced: 'b', aggressive: 'a', ultra: 'u' };
-const LABEL = { conservative: 'Conservative', balanced: 'Balanced', aggressive: 'Aggressive', ultra: 'Ultra' };
+const LABEL = { conservative: 'Conservative', balanced: 'Balanced', aggressive: 'Aggressive', ultra: 'Ultra', day: 'Day trade' };
 const CHIP = { strong: 'STRONG BUY', buy: 'BUY', sstrong: 'STRONG SHORT', short: 'SHORT', watch: 'WATCHING', no: "DON'T BUY", nos: "DON'T SHORT" };
 const WHYHEAD = { strong: 'Why it\'s a strong buy:', buy: 'Why it\'s a buy:', sstrong: 'Why it\'s a strong short:', short: 'Why it\'s a short:', watch: 'Why it\'s only on watch:', no: 'Why not to buy:', nos: 'Why not to short:' };
 const RANK = { strong: 0, sstrong: 0, buy: 1, short: 1, watch: 2, no: 3, nos: 3 };
@@ -353,14 +366,19 @@ function whyList(r, v) {
 // ---------------------------------------------------------------- render
 function render() {
   if (!S) return;
-  const T = S.tables || {}, mk = (T.market || [])[0] || {}, p = P[style];
+  const T = S.tables || {}, mk = (T.market || [])[0] || {}, p = P[style] || 'b';
   $('ver').textContent = S.version_label || '-';
   $('verBig').textContent = S.version_label || '-';
   $('clock').textContent = S.now_et ? S.now_et + ' ET' : '-';
   document.querySelectorAll('#styleSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.s === style)));
   document.querySelectorAll('#dirSeg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.d === dir)));
   const m = $('mkt');
-  if (dir === 'short') {
+  $('dirSeg').hidden = style === 'day'; $('legend').hidden = style === 'day';
+  if (style === 'day') {
+    const day = ((S.live || {}).last || {}).intraday || {};
+    m.textContent = day.window_open ? 'DAY-TRADE WINDOW OPEN' : day.open ? 'MARKET OPEN, ENTRY WINDOW CLOSED' : 'MARKET CLOSED';
+    m.style.color = day.window_open ? 'var(--green)' : day.open ? 'var(--yellow)' : 'var(--muted)';
+  } else if (dir === 'short') {
     const ok = mk[p + 'x_status'] === 'Short OK';
     m.textContent = ok ? 'MARKET WEAK: SHORTS ALLOWED' : 'MARKET TOO STRONG TO SHORT';
     m.style.color = ok ? 'var(--purple)' : 'var(--yellow)';
@@ -386,8 +404,8 @@ function render() {
 
   const d = S.as_of ? new Date(S.as_of + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
   const dl = dir === 'long' ? '' : dir === 'short' ? ' short' : ' long + short';
-  $('title').textContent = d ? `${LABEL[style]}${dl} picks from ${d} close` : `${LABEL[style]} picks`;
-  renderGroups(T.signals || [], T.groups || [], p, mk);
+  $('title').textContent = style === 'day' ? 'Day trades: gap-down rebounds' : d ? `${LABEL[style]}${dl} picks from ${d} close` : `${LABEL[style]} picks`;
+  if (style === 'day') renderDay(T); else renderGroups(T.signals || [], T.groups || [], p, mk);
   renderPositions(T.positions || [], S.positions_raw || [], (S.live || {}).last);
   renderAlerts(S.alerts || []);
   renderBT(T.backtest || [], T.bands || []);
@@ -493,6 +511,75 @@ function renderGroups(sigs, groups, p, mk) {
   }).join('');
 }
 
+const DSTAT = { 'BUY NOW': ['d-buy', 'BUY NOW'], 'IN PLAY': ['d-play', 'SIGNAL FIRED'], 'WAITING': ['d-wait', 'WATCHING'],
+  'PRE-MARKET': ['d-pre', 'PRE-MARKET GAP'], 'TARGET HIT': ['d-done', 'TARGET HIT'], 'STOPPED': ['d-done', 'STOPPED OUT'],
+  'CLOSED': ['d-done', 'SESSION OVER'], 'NO TRADE': ['d-no', 'NO TRADE'], 'NO SETUP': ['d-no', 'NO SETUP'], 'ERROR': ['d-no', 'NO DATA'] };
+const DWHY = { 'BUY NOW': 'Why it\'s a buy right now:', 'IN PLAY': 'What happened:', 'WAITING': 'Why it\'s on watch:', 'PRE-MARKET': 'Why it\'s on the list:',
+  'TARGET HIT': 'What happened:', 'STOPPED': 'What happened:', 'CLOSED': 'What happened:', 'NO TRADE': 'Why no trade:', 'NO SETUP': 'Why no trade:', 'ERROR': 'Problem:' };
+function daySpark(x) {
+  const c = x.chart; if (!c || !c.c || c.c.length < 2) return '';
+  const pl = x.plan || {};
+  const vals = [...c.h, ...c.l, ...c.vwap, x.prev_close, pl.stop].filter((v) => v != null);
+  const W = 260, H = 54, lo = Math.min(...vals), hi = Math.max(...vals), rng = hi - lo || 1, n = c.c.length;
+  const X = (i) => (i / Math.max(77, n - 1)) * W, Y = (v) => H - 3 - ((v - lo) / rng) * (H - 6);
+  const line = (arr) => arr.map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(' ');
+  const hl = (v, col) => v == null ? '' : `<line x1="0" x2="${W}" y1="${Y(v)}" y2="${Y(v)}" stroke="${col}" stroke-dasharray="3 3" stroke-width="1"/>`;
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(x.ticker)} today, 5-minute closes with VWAP">
+    ${hl(x.prev_close, '#14E58E')}${hl(pl.stop, '#FF4D61')}
+    <polyline points="${line(c.vwap)}" fill="none" stroke="#FFC53D" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
+    <polyline points="${line(c.c)}" fill="none" stroke="#D6DFEC" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
+function dayCard(x) {
+  const [cls, chip] = DSTAT[x.status] || ['d-no', x.status];
+  const pl = x.plan;
+  const trade = pl && (x.status === 'BUY NOW' || x.status === 'IN PLAY') && !x.pdt_block;
+  const plan = pl ? `<div class="plan">
+      <span>Buy near</span><span>$${n2(pl.entry)}</span><span>Stop</span><span class="dn">$${n2(pl.stop)}</span>
+      <span>Target (gap fill)</span><span class="up">$${n2(pl.target)}</span>
+      <span>Shares</span><span>${esc(pl.shares)} ($${n0(pl.risk_dollars)} at risk, ${esc(pl.reward_risk)}R)</span>
+      <span>Sell by</span><span>3:55pm today</span></div>` : '';
+  const gap = x.gap_pct == null ? '' : `<span class="tag">Gap <b class="${tone(x.gap_pct)}">${x.gap_pct > 0 ? '+' : ''}${Number(x.gap_pct).toFixed(1)}%</b></span>`;
+  const tr = x.uptrend == null ? '' : `<span class="tag">Trend <b class="${x.uptrend ? 'up' : 'dn'}">${x.uptrend ? 'up' : 'down'}</b></span>`;
+  return `<div class="card ${cls}">
+    <div class="h"><span class="tk" data-chart="${esc(x.ticker)}">${esc(x.ticker)}</span><span class="px num">${x.price != null ? '$' + n2(x.price) : ''}</span></div>
+    <div class="tags"><span class="chip">${esc(chip)}</span>${gap}${tr}</div>
+    ${daySpark(x)}
+    <div class="body"><div class="whyh">${esc(DWHY[x.status] || 'Why:')}</div><ul class="why">${(x.why || []).map((w) => `<li>${esc(w)}</li>`).join('')}</ul></div>
+    ${plan}
+    <div class="acts">${trade ? `<button class="btn small go" data-day="${esc(x.ticker)}">I BOUGHT THIS (DAY TRADE)</button>` : ''}</div></div>`;
+}
+function renderDay(T) {
+  const day = ((S.live || {}).last || {}).intraday;
+  const bt = T.day_bt || {}, tested = T.day_tested || {}, h2 = tested.hourly_2y || {};
+  const used = day ? day.day_trades_used : 0;
+  const pdt = day && day.pdt_applies ? ` · Day trades used: <b>${esc(used)} of 3</b> in the last 5 business days (accounts under $25k are limited to 3)` : '';
+  const rule = `<div class="daybox"><b>The setup (one method, the one that tested best):</b>
+    <ol><li>A watchlist stock in an uptrend (yesterday's close above its 50-day average) opens <b>3.5%+ below</b> yesterday's close.</li>
+    <li>It trades under VWAP, then a 5-minute candle closes back <b>above VWAP</b> between 9:45 and 11:30. That's the buy.</li>
+    <li>Stop just under the day's low. Target = yesterday's close (the gap fills). Otherwise <b>sell at 3:55pm</b>. Typical hold: about 4 hours.</li></ol>
+    <div class="daystats"><span>Last 60 days (5-min bars): <b>${esc(bt.trades ?? '-')}</b> trades, <b>${bt.per_week ?? '-'}</b>/week, win <b>${bt.win_rate ?? '-'}%</b>, avg <b class="${tone(bt.avg_r)}">${sg(bt.avg_r)}R</b></span>
+    <span>2 years (hourly bars): <b>${esc(h2.trades ?? '-')}</b> trades, win <b>${h2.win_rate ?? '-'}%</b>, avg <b class="${tone(h2.avg_r)}">${sg(h2.avg_r)}R</b></span></div>
+    <details><summary>TESTED AND DROPPED</summary><ul>${(tested.dropped || []).map((d) => `<li>${esc(d)}</li>`).join('')}</ul></details></div>`;
+  if (!day || !day.rows) {
+    $('summary').innerHTML = 'Waiting for the first live check (every 20 seconds while the app runs).';
+    $('groups').innerHTML = rule; return;
+  }
+  const rows = day.rows;
+  const buy = rows.filter((x) => x.status === 'BUY NOW'), wait = rows.filter((x) => x.status === 'WAITING' || x.status === 'PRE-MARKET'), play = rows.filter((x) => x.status === 'IN PLAY');
+  const when = day.open ? (day.window_open ? 'The entry window is open until 11:30.' : 'Entry window closed at 11:30; manage open trades and sell by 3:55pm.')
+    : `Market closed. Showing the ${esc(day.session)} session. The scanner runs 9:30-11:30 ET on trading days.`;
+  let txt = buy.length ? `<b>${buy.length} day trade${buy.length > 1 ? 's' : ''} to take now: ${buy.map((x) => esc(x.ticker)).join(', ')}.</b> `
+    : wait.length ? `<b>Watching ${wait.map((x) => esc(x.ticker)).join(', ')}</b> for a VWAP reclaim. `
+    : play.length ? `<b>Signal already fired: ${play.map((x) => esc(x.ticker)).join(', ')}.</b> ` : '<b>No day trades today.</b> No stock met the gap-down rules. ';
+  $('summary').innerHTML = txt + when + pdt + (day.error ? ` <span class="dn">(${esc(day.error)})</span>` : '');
+  const order = [...(S.groups || []), 'Other'];
+  const active = rows.filter((x) => !['NO SETUP', 'ERROR'].includes(x.status));
+  const quiet = rows.filter((x) => ['NO SETUP', 'ERROR'].includes(x.status));
+  const sect = (title, list) => list.length ? `<section class="group"><div class="ghead"><h2>${esc(title)}</h2><span class="gs">${list.length} tickers</span></div><div class="cards">${list.map(dayCard).join('')}</div></section>` : '';
+  $('groups').innerHTML = rule + sect('SETUPS TODAY', active) +
+    order.map((g) => sect(g.toUpperCase() + ': NO SETUP', quiet.filter((x) => x.group === g))).join('');
+}
+
 function renderPositions(managed, raw, live) {
   const tb = $('positions');
   if (tb.contains(document.activeElement)) return;
@@ -507,7 +594,7 @@ function renderPositions(managed, raw, live) {
     const pc = action === 'SELL' ? 'SELL' : action === 'COVER' ? 'COVER' : /STOP/.test(action) ? 'RAISE' : action === 'WARN' ? 'WARN' : 'HOLD';
     const better = m.stop != null && (side === 'long' ? m.stop > rp.stop : m.stop < rp.stop);
     const suggested = better ? m.stop : rp.stop;
-    return `<tr><td><b class="tk" data-chart="${esc(rp.ticker)}" style="cursor:pointer">${esc(rp.ticker)}</b> <span class="pill ${side === 'short' ? 'SHORT' : 'LONG'}">${side.toUpperCase()}</span><div class="mut" style="font-size:10px">${esc(LABEL[rp.profile] || rp.profile || '')}</div></td>
+    return `<tr><td><b class="tk" data-chart="${esc(rp.ticker)}" style="cursor:pointer">${esc(rp.ticker)}</b> <span class="pill ${side === 'short' ? 'SHORT' : 'LONG'}">${rp.kind === 'intraday' ? 'DAY' : side.toUpperCase()}</span><div class="mut" style="font-size:10px">${esc(rp.kind === 'intraday' ? 'Day trade' : (LABEL[rp.profile] || rp.profile || ''))}</div></td>
       <td class="l"><span class="pill ${pc}">${esc(action)}</span></td><td class="wrap">${esc(why)}</td>
       <td>${n2(rp.entry)}</td><td>${n2(price)}</td>
       <td><input class="stopin" type="number" step="0.01" value="${esc(suggested)}" data-stopfor="${esc(rp.ticker)}" aria-label="Stop for ${esc(rp.ticker)}"> <button class="btn small" data-savestop="${esc(rp.ticker)}">SET</button></td>
@@ -518,7 +605,7 @@ function renderPositions(managed, raw, live) {
 
 function renderAlerts(list) {
   const ul = $('alerts');
-  const col = (k) => k === 'SELL' || k === 'COVER' ? 'var(--red)' : k === 'BUY PREVIEW' ? 'var(--green)' : k === 'SHORT PREVIEW' ? 'var(--purple)' : k === 'WARN' ? 'var(--yellow)' : 'var(--blue)';
+  const col = (k) => k === 'SELL' || k === 'COVER' ? 'var(--red)' : k === 'BUY PREVIEW' || k === 'DAY TRADE' ? 'var(--green)' : k === 'DAY WATCH' ? 'var(--yellow)' : k === 'SHORT PREVIEW' ? 'var(--purple)' : k === 'WARN' ? 'var(--yellow)' : 'var(--blue)';
   ul.innerHTML = list.length ? list.slice(0, 8).map((a) => `<li><span class="t">${esc(a.time.slice(5, 16))}</span><b style="color:${col(a.kind)}">${esc(a.kind)}</b> ${esc(a.msg)}</li>`).join('')
     : '<li class="mut">No alerts yet. Stops, targets and setups forming during the day show up here.</li>';
   const newest = list[0] && list[0].time + list[0].msg;
@@ -550,6 +637,7 @@ function fillSettings() {
   const f = $('setForm');
   f.ACCOUNT_SIZE.value = S.settings.ACCOUNT_SIZE; f.LIVE_POLL_SECONDS.value = S.settings.LIVE_POLL_SECONDS;
   f.NTFY_TOPIC.value = S.settings.NTFY_TOPIC || ''; f.AUTO_UPDATE.value = String(S.settings.AUTO_UPDATE !== false);
+  f.INTRADAY_ALERTS.value = String(S.settings.INTRADAY_ALERTS !== false);
   settingsFilled = true;
 }
 
@@ -673,13 +761,15 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal
 async function refresh() {
   try {
     const r = await fetch('/api/state', { cache: 'no-store' }); S = await r.json();
-    if (!style) style = P[S.settings.ACTIVE_PROFILE] ? S.settings.ACTIVE_PROFILE : 'balanced';
+    if (!style) { let v = null; try { v = localStorage.getItem('sbView'); } catch (e) {} style = v === 'day' ? 'day' : (P[S.settings.ACTIVE_PROFILE] ? S.settings.ACTIVE_PROFILE : 'balanced'); }
     if (!dir) dir = ['long', 'short', 'both'].includes(S.settings.DIRECTION) ? S.settings.DIRECTION : 'long';
     render();
   } catch (e) { $('errBanner').classList.add('show'); $('errMsg').textContent = 'Lost contact with the bot. Is its black window still open?'; }
 }
 document.querySelectorAll('#styleSeg button').forEach((b) => b.addEventListener('click', async () => {
   style = b.dataset.s; render();
+  try { localStorage.setItem('sbView', style); } catch (e) {}
+  if (style === 'day') { toast('Day trades: gap-down rebounds, 9:30-11:30 entries, out by 3:55pm.'); return; }
   try { await post('/api/settings', { ACTIVE_PROFILE: style }); toast(`${LABEL[style]} mode. Live alerts now use it too.`); } catch (e) { toast(e.message); }
 }));
 document.querySelectorAll('#dirSeg button').forEach((b) => b.addEventListener('click', async () => {
@@ -697,7 +787,7 @@ $('testBtn').addEventListener('click', async () => { try { const j = await post(
 $('notifBtn').addEventListener('click', async () => { if ('Notification' in window) { await Notification.requestPermission(); render(); } });
 $('setForm').addEventListener('submit', async (e) => {
   e.preventDefault(); const f = e.target;
-  const body = { LIVE_POLL_SECONDS: f.LIVE_POLL_SECONDS.value, NTFY_TOPIC: f.NTFY_TOPIC.value, AUTO_UPDATE: f.AUTO_UPDATE.value === 'true' };
+  const body = { LIVE_POLL_SECONDS: f.LIVE_POLL_SECONDS.value, NTFY_TOPIC: f.NTFY_TOPIC.value, AUTO_UPDATE: f.AUTO_UPDATE.value === 'true', INTRADAY_ALERTS: f.INTRADAY_ALERTS.value === 'true' };
   if (Number(f.ACCOUNT_SIZE.value) !== Number(S.settings.ACCOUNT_SIZE)) body.ACCOUNT_SIZE = f.ACCOUNT_SIZE.value;
   try { const j = await post('/api/settings', body); settingsFilled = false; toast(j.rescanning ? 'Saved. Re-sizing trade plans...' : 'Saved.'); refresh(); } catch (err) { toast(err.message); }
 });
@@ -709,11 +799,18 @@ document.addEventListener('click', async (e) => {
   const ch = e.target.closest('[data-chart]');
   if (ch && !e.target.closest('#modal')) { openChart(ch.dataset.chart); return; }
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.day) {
+    const x = ((((S.live || {}).last || {}).intraday || {}).rows || []).find((r) => r.ticker === b.dataset.day); if (!x || !x.plan) return;
+    const f = $('addForm'); f.ticker.value = x.ticker; f.side.value = 'long'; f.entry.value = x.plan.entry; f.shares.value = x.plan.shares; f.stop.value = x.plan.stop;
+    f.kind.value = 'intraday'; f.target.value = x.plan.target; f.setup.value = 'Gap rebound'; f.entry_date.value = new Date().toISOString().slice(0, 10);
+    $('addBox').open = true; f.entry.focus(); f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    toast('Change the entry to your actual fill price, then press ADD. The bot will tell you when to sell.');
+  }
   if (b.dataset.took) {
     const side = b.dataset.side, pre = side === 'short' ? P[style] + 'x' : P[style];
     const r = ((S.tables || {}).signals || []).find((x) => x.ticker === b.dataset.took); if (!r) return;
     const f = $('addForm'); f.ticker.value = r.ticker; f.side.value = side; f.entry.value = r[pre + '_entry']; f.shares.value = r[pre + '_shares']; f.stop.value = r[pre + '_stop'];
-    f.profile.value = style; f.setup.value = r[pre + '_setup']; f.entry_date.value = new Date().toISOString().slice(0, 10);
+    f.profile.value = style; f.setup.value = r[pre + '_setup']; f.kind.value = ''; f.target.value = ''; f.entry_date.value = new Date().toISOString().slice(0, 10);
     $('addBox').open = true; f.entry.focus(); f.scrollIntoView({ behavior: 'smooth', block: 'center' });
     toast('Change the entry to your actual fill price, then press ADD.');
   }

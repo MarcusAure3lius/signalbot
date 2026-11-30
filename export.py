@@ -106,8 +106,14 @@ def build(d):
                 bands.append({"id": f"{side}-{k}-tier-{kk}", "profile": k, "side": side, "kind": "tier", "band": kk, **v})
             for kk, v in (p.get("by_setup") or {}).items():
                 bands.append({"id": f"{side}-{k}-setup-{kk}", "profile": k, "side": side, "kind": "setup", "band": kk, **v})
+    try:
+        import intraday
+        tested = intraday.TESTED
+    except Exception:
+        tested = {}
     return {"market": market, "signals": sig, "headlines": heads, "positions": d["positions"],
-            "groups": d.get("groups") or [], "backtest": bt_sum, "equity": equity, "bands": bands}
+            "groups": d.get("groups") or [], "backtest": bt_sum, "equity": equity, "bands": bands,
+            "day_bt": bt.get("intraday") or {}, "day_tested": tested}
 
 
 def main():

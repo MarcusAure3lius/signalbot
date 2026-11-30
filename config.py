@@ -169,11 +169,18 @@ HOT_MIN_MENTIONS = 25       # Reddit mentions in 24h (ApeWisdom) needed to count
 HOT_MENTION_JUMP = 1.5      # ...with mentions up 1.5x vs the day before, or
 HOT_TOP_RANK = 10           # in the top 10 most-mentioned tickers, or trending on StockTwits
 
+# ---- Day trades (intraday.py): gap-down rebound, held a few hours, out by 3:55pm ----
+DAY_GAP = 0.035             # gap down of 3.5%+ (2.5% and 3% tested weaker over 2 years)
+DAY_RISK = 0.01             # 1% of the account per day trade
+DAY_MAX_POSITION = 0.5      # at most half the account in one day trade
+INTRADAY_ALERTS = True      # alerts for day-trade setups 9:30-11:30 (Settings on the dashboard)
+
 # ---- Local app settings (saved from the dashboard's Settings into settings.json) ----
 NTFY_TOPIC = ""             # phone alerts via the free ntfy app; empty = off
 AUTO_UPDATE = True          # pull new versions from GitHub when the app starts
 PORT = 8766                 # dashboard at http://localhost:8766 (kalbot uses 8765)
-SETTINGS_KEYS = ("ACTIVE_PROFILE", "DIRECTION", "ACCOUNT_SIZE", "LIVE_POLL_SECONDS", "NTFY_TOPIC", "AUTO_UPDATE")
+SETTINGS_KEYS = ("ACTIVE_PROFILE", "DIRECTION", "ACCOUNT_SIZE", "LIVE_POLL_SECONDS", "NTFY_TOPIC", "AUTO_UPDATE",
+                 "INTRADAY_ALERTS")
 
 import json as _json, os as _os
 SETTINGS_FILE = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "settings.json")

@@ -51,8 +51,26 @@ def fmt_day(d):
 
 
 # ------------------------------------------------------------------ positions
+def manage_day_position(pos, df):
+    r = df.iloc[-1]
+    entry, stop = float(pos["entry"]), float(pos["stop"])
+    target = float(pos.get("target") or entry)
+    price = float(r["Close"])
+    risk = entry - float(pos.get("initial_stop", stop))
+    action, reason = "SELL", "Day trade: it should have been sold by 3:55pm on the day you bought it"
+    if pd.Timestamp(pos["entry_date"]).date() >= df.index[-1].date():
+        action, reason = "HOLD", "Day trade: stop, gap-fill target, or sell by 3:55pm today"
+    return {"ticker": pos["ticker"], "side": "long", "kind": "intraday", "entry": entry, "price": round(price, 2),
+            "shares": pos.get("shares"), "stop": round(stop, 2), "target": round(target, 2),
+            "r_multiple": round((price - entry) / risk, 2) if risk > 0 else 0, "days_held": 0,
+            "action": action, "reason": reason, "profile": "Day trade", "setup": "Gap rebound",
+            "pnl": round((price - entry) * float(pos.get("shares", 0)), 2)}
+
+
 def manage_position(pos, df):
     """Strict exit rules for an open position (uses the style and side it was entered under)."""
+    if pos.get("kind") == "intraday":
+        return manage_day_position(pos, df)
     prof = C.PROFILES.get(pos.get("profile") or C.ACTIVE_PROFILE, C.PROFILES[C.ACTIVE_PROFILE])
     side = pos.get("side", "long")
     sg = 1 if side == "long" else -1

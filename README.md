@@ -25,6 +25,16 @@ sell-by date. A 15-trading-day max hold tested better than 10 or 20 days for Con
 Conservative and Balanced skip trades with earnings inside the hold; the others sell before earnings.
 Analyst 12-month targets are shown as background only.
 
+## Day trades (DAY TRADE tab, v10)
+One intraday method, the one that held up in testing: the **gap-down rebound**. A watchlist stock in an
+uptrend (yesterday's close above its 50-day average) opens 3.5%+ below yesterday's close, trades under VWAP,
+then a 5-minute candle closes back above VWAP between 9:45 and 11:30: buy. Stop just under the day's low,
+target = yesterday's close (gap fill), otherwise sell at 3:55pm. Typical hold about 4 hours, about 1-2 a week.
+Tested: last 60 days on 5-minute bars (19 trades, 63% won, +0.38R avg) and 2 years on hourly bars
+(104 trades, 52% won, +0.07R avg, positive in both years). Dropped after testing: gap-and-go, the 5-minute
+opening range breakout, and the same rebound on more volatile names. Alerts: DAY WATCH when a stock gaps
+down, DAY TRADE when it reclaims VWAP. Accounts under $25k: the tab counts day trades (3 per 5 business days).
+
 ## Modes
 | Style        | Risk/trade | Market filter (long)                            | Setups used                                   | Target |
 |--------------|-----------:|-------------------------------------------------|-----------------------------------------------|-------:|
