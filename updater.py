@@ -25,6 +25,17 @@ def version():
         return "0"
 
 
+def number(v):
+    """Release number shown to you as v5, v6, ... VERSION stores it as year.month.day.N
+    ("2026.11.29.5" = v5). N keeps counting up across days, so every release is newer."""
+    parts = [p for p in str(v).strip().lstrip("vV").replace("-", ".").split(".") if p]
+    return int(parts[-1]) if parts and parts[-1].isdigit() else 0
+
+
+def label(v):
+    return f"v{number(v)}" if v else "-"
+
+
 def key(v):
     """'2026.11.29.3' -> (2026, 11, 29, 3) so later releases compare higher."""
     return tuple(int(p) if p.isdigit() else 0 for p in str(v).strip().lstrip("vV").replace("-", ".").split("."))
@@ -71,7 +82,7 @@ def apply():
     if info["error"]:
         return False, info["error"]
     if not info["available"]:
-        return True, f"Already up to date ({info['current']})."
+        return True, f"Already up to date ({label(info['current'])})."
     repo, branch = source()
     try:
         z = zipfile.ZipFile(io.BytesIO(_get(f"https://codeload.github.com/{repo}/zip/refs/heads/{branch}")))
@@ -101,7 +112,7 @@ def apply():
                 shutil.copytree(new, old)
             else:
                 shutil.copy2(new, old)
-    return True, f"Updated {info['current']} -> {info['latest']}."
+    return True, f"Updated {label(info['current'])} -> {label(info['latest'])}."
 
 
 if __name__ == "__main__":

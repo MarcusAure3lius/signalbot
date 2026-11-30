@@ -28,6 +28,7 @@ STATE = {
     "started": time.time(),
 }
 _scan_lock = asyncio.Lock()
+_charts = {"mtime": 0, "data": {}}
 
 
 def ET_now():
@@ -50,7 +51,7 @@ def positions():
 
 def save_positions(rows):
     d = read_json(POS_FILE, {}) or {}
-    d.setdefault("_help", "Managed by the signalbot dashboard. Add a position when you take a BUY; remove it when you sell.")
+    d.setdefault("_help", "Managed by the signalbot dashboard. Add a position when you take a signal; remove it when you close it.")
     d["positions"] = rows
     with open(POS_FILE, "w") as f:
         json.dump(d, f, indent=2)
@@ -65,15 +66,17 @@ def reload_config():
 def _run_scan(with_backtest):
     import backtest, scan
     if with_backtest:
-        STATE["scan"]["step"] = "Backtesting 5 years (about a minute)..."
+        STATE["scan"]["step"] = "Backtesting 5 years, long and short (about 2 minutes)..."
         backtest.main()
-    STATE["scan"]["step"] = "Scanning the watchlist..."
+    STATE["scan"]["step"] = "Scanning the watchlist (prices, news, analysts, social buzz)..."
     scan.main(use_news=True)
 
 
 def backtest_stale():
     p = os.path.join(OUT, "backtest.json")
-    return not os.path.exists(p) or time.time() - os.path.getmtime(p) > 6 * 86400
+    if not os.path.exists(p) or time.time() - os.path.getmtime(p) > 6 * 86400:
+        return True
+    return "profiles_short" not in (read_json(p, {}) or {})      # made by a version without shorts
 
 
 async def run_scan(with_backtest=None):
@@ -92,10 +95,18 @@ async def run_scan(with_backtest=None):
     return True
 
 
+def scan_outdated():
+    """True when signals.json is missing or was made by an older version (no short side)."""
+    sig = read_json(os.path.join(OUT, "signals.json"))
+    if not sig or not sig.get("signals"):
+        return True
+    return "long" not in (sig["signals"][0].get("profiles") or {}).get(C.ACTIVE_PROFILE, {})
+
+
 async def scan_loop():
-    """First run: scan right away. Then every weekday after 4:40pm ET, once per day."""
-    if not os.path.exists(os.path.join(OUT, "signals.json")):
-        await run_scan(True)
+    """First run (or first run after an update): scan right away. Then every weekday after 4:40pm ET."""
+    if scan_outdated():
+        await run_scan(backtest_stale())
     while True:
         try:
             now = ET_now()
@@ -129,7 +140,7 @@ async def live_loop():
         if due and not STATE["scan"]["running"]:
             STATE["live"]["running"] = True
             try:
-                res = await asyncio.to_thread(live.run_once, feed, C.ACTIVE_PROFILE, now)
+                res = await asyncio.to_thread(live.run_once, feed, C.ACTIVE_PROFILE, now, C.DIRECTION)
                 live.write_html(res)
                 if inside:
                     live.report(res)                  # alerts (deduped) + phone push
@@ -185,17 +196,35 @@ async def api_state(_):
         except Exception as e:
             tables = {"error": str(e)}
     return web.json_response({
-        "version": updater.version(), "update": STATE["update"],
+        "version": updater.version(), "version_label": updater.label(updater.version()),
+        "update": dict(STATE["update"], current_label=updater.label(STATE["update"].get("current")),
+                       latest_label=updater.label(STATE["update"].get("latest"))),
         "scan": STATE["scan"], "live": {k: v for k, v in STATE["live"].items()},
         "alerts": live.ALERTS[-30:][::-1],
         "settings": {k: getattr(C, k) for k in C.SETTINGS_KEYS},
         "profiles": {k: {"label": v["label"], "risk": v["risk_per_trade"], "max_open": v["max_open"],
                          "max_week": v["max_per_week"], "vix_max": v["vix_max"]} for k, v in C.PROFILES.items()},
+        "groups": list(C.GROUPS),
         "positions_raw": positions(),
         "as_of": sig.get("as_of") if sig else None, "generated": sig.get("generated") if sig else None,
         "tables": tables,
         "now_et": ET_now().strftime("%a %Y-%m-%d %H:%M:%S"),
     }, dumps=lambda o: json.dumps(o, default=str))
+
+
+async def api_chart(request):
+    """Daily bars + averages + RSI for one ticker (from the last scan)."""
+    t = request.query.get("t", "").upper()
+    p = os.path.join(OUT, "charts.json")
+    try:
+        mt = os.path.getmtime(p)
+    except OSError:
+        return web.json_response({"ok": False, "error": "No chart data yet. Run a scan."}, status=404)
+    if mt != _charts["mtime"]:
+        _charts.update(mtime=mt, data=read_json(p, {}) or {})
+    if t not in _charts["data"]:
+        return web.json_response({"ok": False, "error": f"No chart for {t}"}, status=404)
+    return web.json_response({"ok": True, "ticker": t, **_charts["data"][t]})
 
 
 async def api_scan(request):
@@ -214,6 +243,8 @@ async def api_settings(request):
             v = body[k]
             if k == "ACTIVE_PROFILE" and v not in C.PROFILES:
                 return web.json_response({"ok": False, "error": "Unknown style"}, status=400)
+            if k == "DIRECTION" and v not in C.DIRECTIONS:
+                return web.json_response({"ok": False, "error": "Direction must be long, short or both"}, status=400)
             if k in ("ACCOUNT_SIZE", "LIVE_POLL_SECONDS"):
                 try:
                     v = float(v) if k == "ACCOUNT_SIZE" else int(v)
@@ -233,7 +264,7 @@ async def api_settings(request):
     reload_config()
     resc = "ACCOUNT_SIZE" in body                  # share counts depend on account size
     if resc:
-        asyncio.create_task(run_scan(False))           # redo trade plans for the new style / size
+        asyncio.create_task(run_scan(False))           # redo trade plans for the new size
     return web.json_response({"ok": True, "rescanning": resc})
 
 
@@ -252,9 +283,14 @@ async def api_add_position(request):
         t = str(b.get("ticker", "")).strip().upper()
         if not t.isalnum() or len(t) > 6:
             raise ValueError("Enter a ticker like AAPL")
+        side = b.get("side") or "long"
+        if side not in ("long", "short"):
+            raise ValueError("Side must be long or short")
         entry, stop, shares = _num(b, "entry"), _num(b, "stop"), _num(b, "shares")
-        if stop >= entry:
-            raise ValueError("The stop has to be below the entry price")
+        if side == "long" and stop >= entry:
+            raise ValueError("For a buy, the stop has to be below the entry price")
+        if side == "short" and stop <= entry:
+            raise ValueError("For a short, the stop has to be above the entry price")
         d = str(b.get("entry_date") or date.today().isoformat())
         date.fromisoformat(d)
         prof = b.get("profile") or C.ACTIVE_PROFILE
@@ -263,7 +299,7 @@ async def api_add_position(request):
     except ValueError as e:
         return web.json_response({"ok": False, "error": str(e)}, status=400)
     rows = [p for p in positions() if p["ticker"] != t]
-    rows.append({"ticker": t, "entry": round(entry, 2), "shares": int(shares), "stop": round(stop, 2),
+    rows.append({"ticker": t, "side": side, "entry": round(entry, 2), "shares": int(shares), "stop": round(stop, 2),
                  "initial_stop": round(stop, 2), "entry_date": d, "profile": prof,
                  "setup": (b.get("setup") or "-")[:20]})
     save_positions(rows)
@@ -324,7 +360,7 @@ async def on_startup(app):
     app["tasks"] = [asyncio.create_task(scan_loop()), asyncio.create_task(live_loop()),
                     asyncio.create_task(update_loop())]
     url = f"http://localhost:{C.PORT}"
-    print(f"\n  signalbot {updater.version()} dashboard: {url}\n  Close this window to shut it down.\n")
+    print(f"\n  signalbot {updater.label(updater.version())} dashboard: {url}\n  Close this window to shut it down.\n")
     if "--no-browser" not in sys.argv:
         asyncio.get_event_loop().call_later(1.0, webbrowser.open, url)
 
@@ -351,7 +387,7 @@ def main():
         sys.exit(1)
     app = web.Application()
     app.add_routes([
-        web.get("/", index), web.get("/api/state", api_state),
+        web.get("/", index), web.get("/api/state", api_state), web.get("/api/chart", api_chart),
         web.post("/api/scan", api_scan), web.post("/api/settings", api_settings),
         web.post("/api/positions/add", api_add_position), web.post("/api/positions/update", api_update_position),
         web.post("/api/positions/remove", api_remove_position),

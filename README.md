@@ -1,49 +1,61 @@
 # signalbot: tech swing signals (local app)
 
-Daily after-close scanner for 1-2 week swing trades in tech stocks.
-Every stock is judged under three trading styles (config.PROFILES):
+Watches 24 tech names plus SPY, QQQ, TQQQ and SQQQ, **grouped by sector**: Index ETFs, Big Tech,
+Semiconductors, Software & Cloud, Consumer Tech. Each stock is a colored card:
+blue = strong buy, green = buy, purple = short, yellow = watching, red = don't trade.
+A 🔥 flame flickers on any ticker that's hot on social media right now.
 
-| Style        | Risk/trade | Market filter                                   | Setups used                                   | Target |
+Every card shows: price and day change, RSI, next earnings date (yellow inside 14 days, red inside 5),
+quality score, a 3-month mini chart, and **every reason it isn't a trade**, in plain English with the
+actual numbers. Click the ticker or CHART for a full chart: candles, 20/50/200-day averages, volume,
+RSI, past earnings (with EPS surprise), and the entry / stop / target lines, plus a technical read,
+analyst view, fundamentals, social buzz and headlines.
+
+## Long, short or both (v6)
+The LONG / SHORT / BOTH switch at the top picks which signals you see (no re-scan needed).
+Shorts are the mirror image of the long setups, in a downtrend, and only while QQQ is below BOTH its
+50 and 200-day averages. 5-year test: shorting these tech stocks roughly broke even at best, while
+looser short rules lost a lot (worst drop 70-97%), so the short side is deliberately strict.
+TQQQ and SQQQ are never shorted. Shorting needs a margin account, has borrow fees, and losses are
+unlimited if the price keeps rising.
+
+## Modes
+| Style        | Risk/trade | Market filter (long)                            | Setups used                                   | Target |
 |--------------|-----------:|-------------------------------------------------|-----------------------------------------------|-------:|
 | Conservative | 0.5%       | QQQ > 50 & 200-day, VIX < 20, < 5 distribution days, Minervini trend template | Holy Grail, Pullback, RSI2 (< 5) | 2R |
 | Balanced     | 1%         | QQQ > 200-day, VIX <= 25                        | + Squeeze, 52w High, Breakout                 | 2R + 3 ATR trail |
-| Aggressive   | 1.5%       | QQQ > 50 OR 200-day, VIX <= 30 (RSI2 bounces in risk-off at half size) | + NR7 | 3R + 3 ATR trail |
+| Aggressive   | 1.5%       | QQQ > 50 OR 200-day, VIX <= 30                  | + NR7                                         | 3R + 3 ATR trail |
+| Ultra        | 1%         | ignores it (+5% scalps, 3% stop, out in 5 days) | all                                           | +5% |
 
-Setups (sources: Linda Raschke, John Carter, William O'Neil, Nicolas Darvas, Toby Crabel, Larry Connors, Mark Minervini, Chuck LeBeau):
-- Holy Grail: ADX > 30, pullback touches 20 EMA, close above prior high.
-- Pullback: dip to 20 EMA / RSI < 45 in an uptrend, close above prior high.
-- Squeeze (TTM): Bollinger inside Keltner 4 of 6 days, then fires up with rising MACD histogram.
-- 52w High: close above prior 52-week high on 1.4x volume.
-- Breakout: close above 20-day high on 1.5x volume.
-- NR7: narrowest range of 7 days (or inside day), then close above its high.
-- RSI2: 2-day RSI < 10 above the 200-day; exit on a close above the 5-day MA.
+Long setups (Linda Raschke, John Carter, William O'Neil, Nicolas Darvas, Toby Crabel, Larry Connors,
+Mark Minervini, Chuck LeBeau): Holy Grail, Pullback, TTM Squeeze, 52w High, Breakout, NR7, RSI2.
+Short setups: Bear Grail, Bear Pullback, Squeeze Down, 52w Low, Breakdown.
 
-Filters: earnings blackout, headline sentiment veto, liquidity, already held, score threshold.
-Exits: ATR/swing-low stop, R-multiple target, breakeven at +1R, chandelier trail (highest high - 3 ATR),
-10-day time stop (7 for RSI2), close below 50 EMA.
+## Analysis layer (live data only, not in the backtest)
+- Analyst consensus, average price target, revenue/earnings growth, forward P/E, short interest (Yahoo).
+  Buys are blocked when analysts rate a stock Underperform/Sell; shorts are blocked when they rate it
+  Strong Buy with a 25%+ upside target.
+- Headline sentiment (Yahoo news, VADER + finance words). Earnings inside the hold window block a trade.
+- Social buzz: Reddit mentions (ApeWisdom) and StockTwits trending. Hot = 25+ mentions that jumped
+  1.5x in a day, a top-10 most-mentioned ticker, or trending on StockTwits. Information only.
 
 ## Run it (Windows)
-
 1. Install Python from python.org and tick "Add python.exe to PATH".
 2. Double-click start.bat (Mac: start.command). The first run sets up and takes a minute.
 3. The dashboard opens at http://localhost:8766. Leave the black window open; closing it stops the bot.
 
 What the app does on its own (nothing runs on Claude):
-- First start: 5-year backtest + scan (about 2 minutes). Weekdays at 4:40pm ET: the daily scan.
-  The backtest re-runs once a week.
-- Sunday 8pm -> Friday 8pm ET: live checks every 20 s. Alerts for stops, targets, +1R (raise stop),
-  RSI(2) exits and buy setups forming. Alerts show on the page, as browser notifications, and on
-  your phone if you put your ntfy topic in Settings.
-- Positions: press "I bought this" on a BUY, "Set" to move a stop, "I sold" to remove it.
-  Saved in positions.json on your computer.
+- First start (or first start after an update to v6): 5-year backtest of both sides + scan (about 3 minutes).
+  Weekdays at 4:40pm ET: the daily scan. The backtest re-runs once a week.
+- Sunday 8pm -> Friday 8pm ET: live checks every 20 s. Alerts for stops, targets, +1R (move stop),
+  RSI(2) exits and setups forming, for the side(s) you picked.
+- Positions: press "I bought this" / "I shorted this" on a signal, "Set" to move a stop, "I sold" /
+  "I covered" to remove it. Saved in positions.json on your computer.
 - Updates: checks GitHub (UPDATE_SOURCE, MarcusAure3lius/signalbot) at start-up and every 30
   minutes. A new version is published by uploading the files with a higher number in VERSION.
   Your settings.json, positions.json and output/ are never touched by an update; the previous
   version is kept in backup/.
 
-Command line (optional): python scan.py, python backtest.py, python export.py, python live.py --once
+Command line (optional): python scan.py, python backtest.py, python export.py, python live.py --once --direction both
 
-Change ACTIVE_PROFILE in config.py to pick which style drives the main "signal" column.
-
-Positions: edit positions.json when you take a trade (profile + setup tell the bot which exit rules to use):
-  {"ticker":"AAPL","entry":358.54,"shares":6,"stop":342.08,"initial_stop":342.08,"entry_date":"2026-11-30","profile":"balanced","setup":"Pullback"}
+The bot never places trades.

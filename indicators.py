@@ -61,6 +61,8 @@ def add_all(df):
     df["VolAvg20"] = df["Volume"].rolling(20).mean()
     df["High20"] = df["High"].rolling(20).max()
     df["Low10"] = df["Low"].rolling(10).min()
+    df["High10"] = df["High"].rolling(10).max()          # short-side swing stop
+    df["Low20"] = df["Low"].rolling(20).min()            # breakdown level
     df["High252"] = df["High"].rolling(252, min_periods=200).max()
     df["Low252"] = df["Low"].rolling(252, min_periods=200).min()
     df["Ret63"] = c.pct_change(63)

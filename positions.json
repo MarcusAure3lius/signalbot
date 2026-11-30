@@ -1,4 +1,4 @@
 {
-  "_help": "Add a position when you take a BUY. initial_stop = the stop the bot gave you. profile = conservative / balanced / aggressive, setup = the setup name (RSI2 trades use the 5-day-average exit). Remove it when you sell.",
+  "_help": "Managed by the signalbot dashboard. side = long or short. initial_stop = the stop the bot gave you. profile = conservative / balanced / aggressive / ultra. Remove it when you sell (or buy back a short).",
   "positions": []
 }
