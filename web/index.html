@@ -90,7 +90,8 @@ main{max-width:1320px;margin:0 auto;padding:12px 16px 48px}
 .spark{width:100%;height:46px;display:block;cursor:pointer}
 .why{color:var(--muted);font-size:11.5px;margin:0;padding-left:16px}
 .why li{margin:1px 0}
-.why.buy{list-style:none;padding:0;color:var(--text)}
+.whyh{font-size:10.5px;font-weight:800;letter-spacing:.06em;color:var(--c);text-transform:uppercase;margin-bottom:2px}
+.t-strong .why,.t-buy .why,.t-sstrong .why,.t-short .why{color:var(--text)}
 .ana{font-size:10.5px;color:var(--muted);border-top:1px dashed var(--line);padding-top:6px}
 .plan{display:grid;grid-template-columns:auto 1fr;gap:1px 10px;font-size:12px}
 .plan span:nth-child(odd){color:var(--muted)}
@@ -291,6 +292,7 @@ const $ = (id) => document.getElementById(id);
 const P = { conservative: 'c', balanced: 'b', aggressive: 'a', ultra: 'u' };
 const LABEL = { conservative: 'Conservative', balanced: 'Balanced', aggressive: 'Aggressive', ultra: 'Ultra' };
 const CHIP = { strong: 'STRONG BUY', buy: 'BUY', sstrong: 'STRONG SHORT', short: 'SHORT', watch: 'WATCHING', no: "DON'T BUY", nos: "DON'T SHORT" };
+const WHYHEAD = { strong: 'Why it\'s a strong buy:', buy: 'Why it\'s a buy:', sstrong: 'Why it\'s a strong short:', short: 'Why it\'s a short:', watch: 'Why it\'s only on watch:', no: 'Why not to buy:', nos: 'Why not to short:' };
 const RANK = { strong: 0, sstrong: 0, buy: 1, short: 1, watch: 2, no: 3, nos: 3 };
 let S = null, style = null, dir = null, seenAlert = null, settingsFilled = false, openTicker = null;
 
@@ -333,14 +335,19 @@ function view(r, p) {
 const isTrade = (t) => ['strong', 'buy', 'sstrong', 'short'].includes(t);
 
 function whyList(r, v) {
-  if (isTrade(v.tier)) {
-    const half = bool(r[v.pre + '_half']) ? ' (half size, market is weak)' : '';
-    const st = v.tier === 'strong' || v.tier === 'sstrong' ? ' in a strong trend' : '';
-    return [`${r[v.pre + '_setup']} setup${st}${half}. ${r[v.pre + '_exit_rule'] || ''}`];
-  }
   const w = r[v.pre + '_why'];
-  if (Array.isArray(w) && w.length) return w;
-  return (r[v.pre + '_why_not'] || '').split('; ').filter((x) => x && x !== 'All rules pass');
+  let out = Array.isArray(w) && w.length ? w.slice() : null;
+  if (!out && isTrade(v.tier)) out = [`${r[v.pre + '_setup']} setup fired and every rule for this mode passes`];
+  if (!out) {
+    out = (r[v.pre + '_why_not'] || '').split('; ').filter((x) => x && x !== 'All rules pass');
+    out.push('Full explanation shows after the next scan finishes (or press RUN SCAN)');
+  }
+  if (isTrade(v.tier)) {
+    if (v.tier === 'strong' || v.tier === 'sstrong') out.push(`Strong trend (ADX ${Number(r.adx).toFixed(0)} is above 25): these did best in the backtest`);
+    if (r[v.pre + '_exit_rule']) out.push('Exit plan: ' + r[v.pre + '_exit_rule']);
+  }
+  if (!out.length) out = ['Waiting for the next scan to explain this one'];
+  return out;
 }
 
 // ---------------------------------------------------------------- render
@@ -443,7 +450,7 @@ function cardHTML(r, v, live) {
     <div class="h"><span class="tk" data-chart="${esc(r.ticker)}">${esc(r.ticker)}</span>${kind}<span class="px num">$${n2(r.price)} <span class="${tone(r.change_pct)}">${pct(r.change_pct)}</span></span></div>
     <div class="tags"><span class="chip">${CHIP[v.tier]}</span>${sideTag}${rsiTag(r)}${earnTag(r)}<span class="tag" title="Quality score for this side, 0-100">Score <b>${esc(scr)}</b></span></div>
     ${sparkSVG(r, v)}
-    <div class="body"><ul class="why${trade ? ' buy' : ''}">${why.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
+    <div class="body"><div class="whyh">${esc(WHYHEAD[v.tier])}</div><ul class="why">${why.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>
     ${plan}${liveTag}
     ${r.analysis ? `<div class="ana">${esc(r.analysis)}</div>` : ''}
     <div class="acts"><button class="btn small" data-chart="${esc(r.ticker)}">CHART</button>${btn}</div></div>`;
@@ -468,14 +475,17 @@ function renderGroups(sigs, groups, p, mk) {
   if (hot.length) txt += ` &#128293; Hot right now: ${hot.map(esc).join(', ')}.`;
   $('summary').innerHTML = txt;
   const gstat = Object.fromEntries(groups.map((g) => [g.group, g]));
-  const order = (S.groups && S.groups.length ? S.groups : [...new Set(rows.map((x) => x.r.group))]);
+  const known = S.groups && S.groups.length ? S.groups : [];
+  const order = [...known, ...[...new Set(rows.map((x) => x.r.group))].filter((g) => !known.includes(g))];
   el.innerHTML = order.map((g) => {
     const gr = rows.filter((x) => x.r.group === g).sort((a, b) => RANK[a.v.tier] - RANK[b.v.tier] || (b.r[b.v.pre + '_score'] ?? b.r.score) - (a.r[a.v.pre + '_score'] ?? a.r.score));
     if (!gr.length) return '';
-    const st = gstat[g] || {};
+    const st = gstat[g] || (() => { const rs = gr.map((x) => x.r), avg = (f) => rs.reduce((a, x) => a + (Number(x[f]) || 0), 0) / rs.length;
+      return { avg_change: avg('change_pct'), avg_rs: avg('rs_vs_qqq'), above_200: null, hot: rs.filter((x) => x.hot).length }; })();
     const trades = gr.filter((x) => isTrade(x.v.tier)).length;
     const bits = [`${gr.length} tickers`, `day <span class="${tone(st.avg_change)}">${pct(st.avg_change)}</span>`,
-      `${st.above_200 ?? '-'} of ${gr.length} above 200-day`, `3-mo vs QQQ <span class="${tone(st.avg_rs)}">${pct(st.avg_rs)}</span>`];
+      st.above_200 == null ? '' : `${st.above_200} of ${gr.length} above 200-day`, `3-mo vs QQQ <span class="${tone(st.avg_rs)}">${pct(st.avg_rs)}</span>`];
+    if (!bits[2]) bits.splice(2, 1);
     if (trades) bits.push(`<b class="up">${trades} signal${trades > 1 ? 's' : ''}</b>`);
     if (st.hot) bits.push(`&#128293; ${st.hot} hot`);
     return `<section class="group" id="g-${esc(g.replace(/\W+/g, '-'))}"><div class="ghead"><h2>${esc(g.toUpperCase())}</h2><span class="gs">${bits.join(' · ')}</span></div>
@@ -641,7 +651,7 @@ function fillModal(r, lv) {
     const pre = sd === 'long' ? P[style] : P[style] + 'x';
     if (r[pre + '_signal'] === undefined) return '';
     const sig = r[pre + '_signal'];
-    const w = (r[pre + '_why'] && r[pre + '_why'].length) ? r[pre + '_why'] : [sig === 'BUY' || sig === 'SHORT' ? `${r[pre + '_setup']} setup: all rules pass. ${r[pre + '_exit_rule'] || ''}` : (r[pre + '_why_not'] || '')];
+    const w = (r[pre + '_why'] && r[pre + '_why'].length) ? r[pre + '_why'] : [(r[pre + '_why_not'] || '')];
     return `<div><h4>${sd === 'long' ? 'LONG' : 'SHORT'}: ${esc(sig === 'AVOID' ? (sd === 'long' ? "DON'T BUY" : "DON'T SHORT") : sig)} (score ${esc(r[pre + '_score'] ?? '-')})</h4><ul>${w.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>`;
   }).join('');
   $('mGrid').innerHTML = `

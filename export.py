@@ -2,6 +2,7 @@
 v6: per-style columns for both sides. Long = c_/b_/a_/u_, short = cx_/bx_/ax_/ux_
 (conservative / balanced / aggressive / ultra)."""
 import json, os
+import config as C
 
 STYLES = {"conservative": "c", "balanced": "b", "aggressive": "a", "ultra": "u"}
 
@@ -49,7 +50,7 @@ def build(d):
     for x in d["signals"]:
         p, b = x["plan"], x["breakdown"]
         row = {
-            "ticker": x["ticker"], "group": x.get("group", "Other"), "signal": x["signal"], "setup": x["setup"],
+            "ticker": x["ticker"], "group": x.get("group") or C.GROUP_OF.get(x["ticker"], "Other"), "signal": x["signal"], "setup": x["setup"],
             "score": x["score"], "score_short": x.get("score_short"),
             "price": x["price"], "change_pct": x["change_pct"], "rsi": x["rsi"], "adx": x["adx"],
             "rs_vs_qqq": x["rs_vs_qqq"], "news": x["news_score"], "earnings": x["earnings"],

@@ -166,6 +166,70 @@ def extra_reason(b, r, idx_ret63, prof):
     return b
 
 
+
+SETUP_TEXT = {
+    "Holy Grail": "Holy Grail setup: a strong trend (ADX {adx:.0f}) pulled back to its 20-day average and closed back above yesterday's high (${ph:,.2f})",
+    "Pullback": "Pullback setup: dipped toward the 20-day average (${ema:,.2f}) and closed back above yesterday's high (${ph:,.2f})",
+    "Squeeze": "Squeeze fired: price was coiled tight for 4+ days and broke upward with rising momentum",
+    "52w High": "New 52-week high on {vr:.1f}x normal volume",
+    "Breakout": "Broke above its 20-day high (${h20:,.2f}) on {vr:.1f}x normal volume",
+    "NR7": "Broke above the tightest trading range of the last 7 days",
+    "RSI2": "2-day RSI is {rsi2:.0f}: sharply oversold inside an uptrend, set up for a quick bounce",
+    "Bear Grail": "Bear Grail setup: a strong downtrend (ADX {adx:.0f}) bounced to its 20-day average and closed back below yesterday's low (${pl:,.2f})",
+    "Bear Pullback": "Bear pullback: bounced toward the 20-day average (${ema:,.2f}) and closed back below yesterday's low (${pl:,.2f})",
+    "Squeeze Down": "Squeeze fired down: price was coiled tight for 4+ days and broke lower with falling momentum",
+    "52w Low": "New 52-week low on {vr:.1f}x normal volume",
+    "Breakdown": "Broke below its 20-day low (${l20:,.2f}) on {vr:.1f}x normal volume",
+    "NR7 Down": "Broke below the tightest trading range of the last 7 days",
+    "RSI2 Short": "2-day RSI is {rsi2:.0f}: sharply overbought inside a downtrend, set up for a quick drop",
+}
+
+
+def setup_text(setup, r, p):
+    ctx = {"adx": float(r["ADX"]), "ph": float(p["High"]), "pl": float(p["Low"]), "ema": float(r["EMA20"]),
+           "vr": float(r["Volume"] / r["VolAvg20"]) if r["VolAvg20"] else 1.0, "h20": float(p["High20"]),
+           "l20": float(p["Low20"]), "rsi2": float(r["RSI2"])}
+    try:
+        return SETUP_TEXT[setup].format(**ctx)
+    except Exception:
+        return f"{setup} setup fired at the close"
+
+
+def trend_good(r, side, ticker):
+    c = float(r["Close"])
+    if side == "long":
+        base = float(r["SMA50"] if S.is_short_trend(ticker) else r["SMA200"])
+        name = "50-day" if S.is_short_trend(ticker) else "200-day"
+        return f"Uptrend: ${c:,.2f} is {100*(c/base-1):.1f}% above its {name} average, and the 20-day is above the 50-day"
+    return (f"Downtrend: ${c:,.2f} is {100*(1-c/float(r['SMA200'])):.1f}% below its 200-day average, "
+            "and the 20-day is below the 50-day")
+
+
+def pros(prof, side, setup, half, r, p, total, ns, earn, earn_days, info, ticker, mkt_ok):
+    """Why this IS a trade: every rule it passed, in plain words."""
+    out = [setup_text(setup, r, p), trend_good(r, side, ticker),
+           f"Quality score {total} (this mode needs {S.min_score(prof, setup)})"]
+    if side == "long":
+        out.append("Market filter is on" if mkt_ok else "Market is weak, so this is a half-size dip-buy only")
+    else:
+        out.append("Market is weak: QQQ is below its 50 and 200-day averages")
+    if earn:
+        out.append(f"Next earnings {fmt_day(earn)} ({earn_days} days away), after the {prof['earnings_blackout']}-day danger window")
+    if ns is not None:
+        out.append(f"Headlines {'support it' if (ns >= 0) == (side == 'long') else 'are mixed but not a veto'} (sentiment {ns:+.2f})")
+    if info.get("rating"):
+        out.append(f"Analysts: {info['rating']}" + (f", target ${info['target']:,.0f}" if info.get("target") else ""))
+    if half:
+        out.append("Half size because the market filter is off")
+    return out
+
+
+def watch_line(r, side, ticker, total):
+    c = float(r["Close"])
+    if side == "long":
+        return f"On watch: above its {'50' if S.is_short_trend(ticker) else '200'}-day average with a score of {total}, but not a buy today because:"
+    return f"On watch: below its 200-day average with a short score of {total}, but not a short today because:"
+
 # ------------------------------------------------------------------ one decision
 def evaluate(prof, side, setups, mkt_ok, mkt_notes, r, p, total, breakdown, ns, earn, earn_days,
              held, liquid, idx_ret63, ticker, info):
@@ -175,7 +239,7 @@ def evaluate(prof, side, setups, mkt_ok, mkt_notes, r, p, total, breakdown, ns, 
     blocks, why = [], []
 
     def add(code, text):
-        if code not in blocks:
+        if code not in blocks and text not in why:
             blocks.append(code)
             why.append(text)
 
@@ -236,8 +300,10 @@ def evaluate(prof, side, setups, mkt_ok, mkt_notes, r, p, total, breakdown, ns, 
         ok_trend = r["Close"] < r["SMA200"] and ticker not in C.NO_SHORT
     if not blocks:
         signal = "BUY" if side == "long" else "SHORT"
+        why = pros(prof, side, setup, half, r, p, total, ns, earn, earn_days, info, ticker, mkt_ok)
     elif ok_trend and total >= C.WATCH_SCORE:
         signal = "WATCH"
+        why.insert(0, watch_line(r, side, ticker, total))
     else:
         signal = "AVOID"
         if tr and "Trend" not in blocks:
@@ -246,6 +312,8 @@ def evaluate(prof, side, setups, mkt_ok, mkt_notes, r, p, total, breakdown, ns, 
             ctx = {"rsi": float(r["RSI"]), "rs": 100 * (float(r["Ret63"]) - idx_ret63) if idx_ret63 is not None else 0,
                    "vr": float(r["Volume"] / r["VolAvg20"]) if r["VolAvg20"] else 1, "ns": ns}
             blocks.append("Weak score"); why.append(why_score(total, C.WATCH_SCORE, breakdown, ctx))
+    if not why:
+        why = [f"{'No buy' if side == 'long' else 'No short'} today: score {total}, no rule passed cleanly"]
     return {"signal": signal, "side": side, "setup": setup or (setups[0] if setups else "-"), "blocks": blocks,
             "why": why, "plan": plan, "half_size": half, "score": int(total),
             "strong": signal in ("BUY", "SHORT") and S.is_strong(r)}
@@ -279,8 +347,16 @@ def main(use_news=True):
     idx_ret63 = float(idx["Ret63"].iloc[-1])
     asof = idx.index[-1].date()
 
-    infos = A.get_all(C.WATCHLIST) if use_news else {}
-    buzz, buzz_status = SO.heat(C.WATCHLIST) if use_news else ({}, "Social data skipped")
+    try:
+        infos = A.get_all(C.WATCHLIST) if use_news else {}
+    except Exception as e:                       # analyst data is extra: never let it stop the scan
+        print(f"analyst data failed: {e}")
+        infos = {}
+    try:
+        buzz, buzz_status = SO.heat(C.WATCHLIST) if use_news else ({}, "Social data skipped")
+    except Exception as e:
+        print(f"social data failed: {e}")
+        buzz, buzz_status = {}, "Social data unavailable right now"
 
     held = {p["ticker"] for p in positions}
     week_start = asof - timedelta(days=asof.weekday())
@@ -298,7 +374,10 @@ def main(use_news=True):
         short = S.is_short_trend(t)
         long_setups = S.detect_setups(df, i, rsi2_max=max_rsi2, short=short)
         short_setups = [] if t in C.NO_SHORT else S.detect_short_setups(df, i, rsi2_max=max_rsi2)
-        ns, heads = (N.headline_sentiment(t) if use_news else (None, []))
+        try:
+            ns, heads = (N.headline_sentiment(t) if use_news else (None, []))
+        except Exception:
+            ns, heads = None, []
         total, breakdown = S.score(r, p, idx_ret63, regime_pts, ns)
         total_s, breakdown_s = S.score_short(r, p, idx_ret63, regime_pts, ns)
         info = infos.get(t) or {}
