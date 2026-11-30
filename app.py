@@ -5,7 +5,7 @@ Runs on your own computer, nothing on Claude:
   * daily scan after the 4pm close (4:40pm ET on weekdays), backtest weekly
   * live checks every 20 s, Sunday 8pm -> Friday 8pm ET (stops, targets, setups forming)
   * alerts on the page, as browser notifications, and on your phone through ntfy
-  * checks GitHub for a newer version every 30 minutes; one click installs it
+  * checks GitHub for a newer version every 2 minutes; the UPDATE button appears and one click installs it
 It never places trades.
 """
 import asyncio, importlib, json, os, sys, time, traceback, webbrowser
@@ -153,7 +153,13 @@ async def live_loop():
 
 
 # ------------------------------------------------------------------ updates
+UPDATE_EVERY = 120          # seconds between checks for a new version on GitHub
+
+
 async def update_check(_=None):
+    # a button press always checks; the page's "tab came back" check is skipped if one ran < 60 s ago
+    if _ is not None and _.query.get("soft") and time.time() - STATE["update"].get("checked", 0) < 60:
+        return web.json_response(STATE["update"])
     info = await asyncio.to_thread(updater.check)
     STATE["update"].update(info, checked=time.time())
     return web.json_response(STATE["update"]) if _ is not None else None
@@ -165,7 +171,7 @@ async def update_loop():
             await update_check()
         except Exception:
             pass
-        await asyncio.sleep(1800)
+        await asyncio.sleep(UPDATE_EVERY)
 
 
 async def update_apply(_):

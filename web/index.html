@@ -43,6 +43,9 @@ header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:10px
 .btn.go{background:var(--green);color:#02140C;border-color:var(--green)}
 .btn.small{padding:3px 8px;font-size:10.5px}
 .btn.warn{color:var(--yellow);border-color:#FFC53D66}
+#updBtn{background:var(--yellow);color:#1A1300;border-color:var(--yellow)}
+@media (prefers-reduced-motion:no-preference){#updBtn:not([hidden]){animation:pulse 1.6s ease-in-out infinite}}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 0 #FFC53D88}50%{box-shadow:0 0 0 6px #FFC53D00}}
 
 main{max-width:1320px;margin:0 auto;padding:12px 16px 48px}
 .banner{margin:0 0 10px;padding:8px 12px;border-radius:6px;display:none;gap:10px;align-items:center}
@@ -370,9 +373,10 @@ function render() {
   const up = S.update || {};
   $('updBanner').classList.toggle('show', !!up.available); $('updBtn').hidden = !up.available;
   $('updMsg').textContent = up.available ? `${up.latest_label} is ready to install (you have ${up.current_label}).` : '';
+  $('updBtn').textContent = up.available ? `UPDATE TO ${up.latest_label}` : 'UPDATE';
   $('updInfo').textContent = up.error ? `Couldn't check GitHub for updates: ${up.error}`
     : up.available ? `${up.latest_label} is available on GitHub. Press UPDATE at the top to install it.`
-    : up.latest ? `Up to date. Newest on GitHub: ${up.latest_label}.` : 'Checking GitHub for updates...';
+    : up.latest ? `Up to date. Newest on GitHub: ${up.latest_label}. Checks every 2 minutes.` : 'Checking GitHub for updates (every 2 minutes)...';
 
   const d = S.as_of ? new Date(S.as_of + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : null;
   const dl = dir === 'long' ? '' : dir === 'short' ? ' short' : ' long + short';
@@ -709,6 +713,9 @@ document.addEventListener('click', async (e) => {
     try { await post('/api/positions/update', { ticker: b.dataset.savestop, stop: inp.value }); toast(`Stop saved. Move your stop order with your broker to ${inp.value}.`, 6000); refresh(); } catch (err) { toast(err.message); }
   }
 });
+// check for a new version the moment you come back to this tab (at most once a minute)
+function softCheck() { if (document.visibilityState === 'visible') fetch('/api/update/check?soft=1', { method: 'POST' }).then(refresh).catch(() => {}); }
+document.addEventListener('visibilitychange', softCheck); window.addEventListener('focus', softCheck);
 refresh(); setInterval(refresh, 3000);
 </script>
 </body>

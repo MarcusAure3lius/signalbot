@@ -54,8 +54,8 @@ def source():
     return repo, (branch or "main")
 
 
-def _get(url):
-    req = urllib.request.Request(url, headers={"User-Agent": "signalbot-updater", "Cache-Control": "no-cache"})
+def _get(url, extra=None):
+    req = urllib.request.Request(url, headers={"User-Agent": "signalbot-updater", "Cache-Control": "no-cache", **(extra or {})})
     with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
         return r.read()
 
@@ -67,12 +67,22 @@ def check():
     if not repo:
         out["error"] = "No update source set."
         return out
-    try:
-        latest = _get(f"https://raw.githubusercontent.com/{repo}/{branch}/VERSION?t={int(time.time())}").decode().strip()
+    latest, errs = None, []
+    # GitHub's API sees a new release within seconds; raw.githubusercontent.com can lag ~5 minutes
+    # behind its cache, so it's only the fallback (the API allows 60 checks an hour without a login).
+    for url, hdr in ((f"https://api.github.com/repos/{repo}/contents/VERSION?ref={branch}",
+                      {"Accept": "application/vnd.github.raw"}),
+                     (f"https://raw.githubusercontent.com/{repo}/{branch}/VERSION?t={int(time.time())}", {})):
+        try:
+            latest = _get(url, hdr).decode().strip()
+            break
+        except Exception as e:                   # offline, rate-limited, or VERSION not uploaded yet
+            errs.append(str(e))
+    if latest:
         out["latest"] = latest
         out["available"] = key(latest) > key(out["current"])
-    except Exception as e:                       # offline, or VERSION not uploaded yet
-        out["error"] = f"Couldn't check {repo}: {e}"
+    else:
+        out["error"] = f"Couldn't check {repo}: {errs[-1] if errs else 'no answer'}"
     return out
 
 

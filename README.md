@@ -51,8 +51,8 @@ What the app does on its own (nothing runs on Claude):
   RSI(2) exits and setups forming, for the side(s) you picked.
 - Positions: press "I bought this" / "I shorted this" on a signal, "Set" to move a stop, "I sold" /
   "I covered" to remove it. Saved in positions.json on your computer.
-- Updates: checks GitHub (UPDATE_SOURCE, MarcusAure3lius/signalbot) at start-up and every 30
-  minutes. A new version is published by uploading the files with a higher number in VERSION.
+- Updates: checks GitHub (UPDATE_SOURCE, MarcusAure3lius/signalbot) at start-up, every 2 minutes,
+  and whenever you come back to the dashboard tab. A yellow UPDATE button appears; one click installs it. A new version is published by uploading the files with a higher number in VERSION.
   Your settings.json, positions.json and output/ are never touched by an update; the previous
   version is kept in backup/.
 
