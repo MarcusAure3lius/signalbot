@@ -21,6 +21,7 @@ def _side_fields(pre, pv):
         f"{pre}_stop_pct": pp["stop_pct"], f"{pre}_shares": pp["shares"],
         f"{pre}_risk_dollars": pp["dollars_at_risk"], f"{pre}_rr": pp.get("reward_risk"),
         f"{pre}_exit_rule": pp.get("exit_rule"), f"{pre}_half": pp.get("half_size"),
+        f"{pre}_sell_by": pp.get("sell_by"), f"{pre}_hold": pp.get("hold_text"), f"{pre}_days": pp.get("time_stop_days"),
     }
 
 

@@ -205,20 +205,27 @@ def trend_good(r, side, ticker):
             "and the 20-day is below the 50-day")
 
 
-def pros(prof, side, setup, half, r, p, total, ns, earn, earn_days, info, ticker, mkt_ok):
+def pros(prof, side, setup, half, r, p, total, ns, earn, earn_days, info, ticker, mkt_ok, plan=None):
+    plan = plan or {}
     """Why this IS a trade: every rule it passed, in plain words."""
     out = [setup_text(setup, r, p), trend_good(r, side, ticker),
            f"Quality score {total} (this mode needs {S.min_score(prof, setup)})"]
+    if plan.get("hold_text"):
+        tgt = abs(plan["target"] - plan["entry"]) / plan["entry"] * 100
+        out.append(f"{plan['hold_text']}. Target is {tgt:.1f}% away and it moves about {S.atr_pct(r):.1f}% a day")
     if side == "long":
         out.append("Market filter is on" if mkt_ok else "Market is weak, so this is a half-size dip-buy only")
     else:
         out.append("Market is weak: QQQ is below its 50 and 200-day averages")
     if earn:
-        out.append(f"Next earnings {fmt_day(earn)} ({earn_days} days away), after the {prof['earnings_blackout']}-day danger window")
+        if plan.get("earnings_cut"):
+            out.append(f"Earnings {fmt_day(earn)} ({earn_days} days away) would land inside the hold, so the sell-by date is the day before it")
+        else:
+            out.append(f"Next earnings {fmt_day(earn)} ({earn_days} days away), after the sell-by date")
     if ns is not None:
         out.append(f"Headlines {'support it' if (ns >= 0) == (side == 'long') else 'are mixed but not a veto'} (sentiment {ns:+.2f})")
     if info.get("rating"):
-        out.append(f"Analysts: {info['rating']}" + (f", target ${info['target']:,.0f}" if info.get("target") else ""))
+        out.append(f"Analysts: {info['rating']}" + (f" (12-month target ${info['target']:,.0f}, background only)" if info.get("target") else ""))
     if half:
         out.append("Half size because the market filter is off")
     return out
@@ -231,11 +238,30 @@ def watch_line(r, side, ticker, total):
     return f"On watch: below its 200-day average with a short score of {total}, but not a short today because:"
 
 # ------------------------------------------------------------------ one decision
+def hold_plan(plan, asof, earn, prof):
+    """Sell-by date for a 1-3 week swing: entry at the next open, out after the time stop,
+    and always before an earnings report that falls inside the hold."""
+    if asof is None:
+        return
+    days = int(plan["time_stop_days"])
+    sell_by = (pd.Timestamp(asof) + pd.offsets.BDay(days)).date()
+    note = ""
+    if earn and pd.Timestamp(asof).date() < earn <= sell_by:
+        sell_by = (pd.Timestamp(earn) - pd.offsets.BDay(1)).date()
+        note = f" (before earnings on {fmt_day(earn)})"
+        plan["earnings_cut"] = True
+    weeks = "1 week" if days <= 5 else f"{days // 5} weeks" if days % 5 == 0 else f"{days} trading days"
+    plan["sell_by"] = sell_by.isoformat()
+    plan["hold_text"] = (f"Hold up to {weeks}: sell by {fmt_day(sell_by)}{note}, "
+                         f"sooner if the target or stop is hit")
+
+
 def evaluate(prof, side, setups, mkt_ok, mkt_notes, r, p, total, breakdown, ns, earn, earn_days,
-             held, liquid, idx_ret63, ticker, info):
+             held, liquid, idx_ret63, ticker, info, asof=None):
     """Signal for one style and one side on one stock, with a reason for every block."""
     setup, half = S.pick_setup(setups, prof, mkt_ok, side)
     plan = S.trade_plan(r, prof, setup, half, side=side)
+    hold_plan(plan, asof, earn, prof)
     blocks, why = [], []
 
     def add(code, text):
@@ -275,7 +301,7 @@ def evaluate(prof, side, setups, mkt_ok, mkt_notes, r, p, total, breakdown, ns, 
             add(b, extra_reason(b, r, idx_ret63, prof))
     if earn_days is not None and 0 <= earn_days <= prof["earnings_blackout"]:
         add(f"Earnings in {earn_days}d",
-            f"Earnings on {fmt_day(earn)} (in {earn_days} day{'s' if earn_days != 1 else ''}): the price can gap right past the stop")
+            f"Earnings on {fmt_day(earn)} (in {earn_days} day{'s' if earn_days != 1 else ''}) falls inside a {prof['time_stop']}-day hold: the price can gap right past the stop")
     if not liquid:
         add("Low liquidity", "Trades less than $50M a day: hard to get in and out at a fair price")
     if ns is not None:
@@ -300,7 +326,7 @@ def evaluate(prof, side, setups, mkt_ok, mkt_notes, r, p, total, breakdown, ns, 
         ok_trend = r["Close"] < r["SMA200"] and ticker not in C.NO_SHORT
     if not blocks:
         signal = "BUY" if side == "long" else "SHORT"
-        why = pros(prof, side, setup, half, r, p, total, ns, earn, earn_days, info, ticker, mkt_ok)
+        why = pros(prof, side, setup, half, r, p, total, ns, earn, earn_days, info, ticker, mkt_ok, plan)
     elif ok_trend and total >= C.WATCH_SCORE:
         signal = "WATCH"
         why.insert(0, watch_line(r, side, ticker, total))
@@ -393,9 +419,9 @@ def main(use_news=True):
             sok, snotes = short_mkts[k]
             per[k] = {
                 "long": evaluate(pf, "long", ls, ron, lnotes, r, p, total, breakdown, ns, earn, earn_days,
-                                 t in held, liquid, idx_ret63, t, info),
+                                 t in held, liquid, idx_ret63, t, info, asof),
                 "short": evaluate(pf, "short", ss, sok, snotes, r, p, total_s, breakdown_s, ns, earn, earn_days,
-                                  t in held, liquid, idx_ret63, t, info),
+                                  t in held, liquid, idx_ret63, t, info, asof),
             }
         a = per[C.ACTIVE_PROFILE]["long"]
         bz = buzz.get(t) or {}

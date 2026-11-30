@@ -49,6 +49,13 @@ MEAN_REVERSION = {"RSI2", "RSI2 Short"}
 SHORT_EQUIV = {"Holy Grail": "Bear Grail", "Pullback": "Bear Pullback", "Squeeze": "Squeeze Down",
                "52w High": "52w Low", "Breakout": "Breakdown", "NR7": "NR7 Down", "RSI2": "RSI2 Short"}
 
+# ---- Holding period ----
+# Every trade is a swing trade: in for about 1 to 3 weeks, then out. Each signal comes with a
+# sell-by date (time stop). Tested max holds of 10, 15 and 20 trading days: 15 (3 weeks) did best
+# for Conservative and Balanced in both halves of the 5-year test; Aggressive keeps 10 (2 weeks).
+# Ultra scalps stay at 5 days.
+# Conservative and Balanced skip any trade whose earnings date falls inside the 3-week hold.
+
 # ---- Trading styles: conservative -> aggressive ----
 PROFILES = {
     "conservative": {
@@ -64,8 +71,8 @@ PROFILES = {
         "buy_score": 75,
         "stop_atr": 2.0, "target_r": 2.0,
         "trail": False,               # breakeven at +1R only
-        "earnings_blackout": 14, "news_veto": -0.2,
-        "time_stop": 10,
+        "earnings_blackout": 21, "news_veto": -0.2,
+        "time_stop": 15,
         "mr_in_risk_off": False,
     },
     "balanced": {
@@ -84,8 +91,8 @@ PROFILES = {
         "buy_score": 65,
         "stop_atr": 2.0, "target_r": 2.0,
         "trail": True,                # chandelier trail (3 ATR) once +1R
-        "earnings_blackout": 14, "news_veto": -0.35,
-        "time_stop": 10,
+        "earnings_blackout": 21, "news_veto": -0.35,
+        "time_stop": 15,
         "mr_in_risk_off": False,
     },
     "aggressive": {
@@ -102,7 +109,7 @@ PROFILES = {
         "stop_atr": 1.5, "target_r": 3.0,
         "trail": True,
         "earnings_blackout": 5, "news_veto": -0.5,
-        "time_stop": 10,
+        "time_stop": 10,              # 15 days raised R per trade but cut the yearly return (15% -> 11%)
         "mr_in_risk_off": True,       # RSI2 bounces allowed in risk-off at half size (VIX <= 35)
     },
     "ultra": {

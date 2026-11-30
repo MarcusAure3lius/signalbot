@@ -19,10 +19,16 @@ looser short rules lost a lot (worst drop 70-97%), so the short side is delibera
 TQQQ and SQQQ are never shorted. Shorting needs a margin account, has borrow fees, and losses are
 unlimited if the price keeps rising.
 
+## Holding period
+Every signal is a swing trade: about 1 to 3 weeks, then out (Aggressive: up to 2 weeks, Ultra: up to 1 week). Each comes with a
+sell-by date. A 15-trading-day max hold tested better than 10 or 20 days for Conservative and Balanced.
+Conservative and Balanced skip trades with earnings inside the hold; the others sell before earnings.
+Analyst 12-month targets are shown as background only.
+
 ## Modes
 | Style        | Risk/trade | Market filter (long)                            | Setups used                                   | Target |
 |--------------|-----------:|-------------------------------------------------|-----------------------------------------------|-------:|
-| Conservative | 0.5%       | QQQ > 50 & 200-day, VIX < 20, < 5 distribution days, Minervini trend template | Holy Grail, Pullback, RSI2 (< 5) | 2R |
+| Conservative | 0.5%       | QQQ > 50 & 200-day, VIX < 20, < 5 distribution days, Minervini trend template | Holy Grail, Pullback, RSI2 (< 5) | 2R, max 3 weeks |
 | Balanced     | 1%         | QQQ > 200-day, VIX <= 25                        | + Squeeze, 52w High, Breakout                 | 2R + 3 ATR trail |
 | Aggressive   | 1.5%       | QQQ > 50 OR 200-day, VIX <= 30                  | + NR7                                         | 3R + 3 ATR trail |
 | Ultra        | 1%         | ignores it (+5% scalps, 3% stop, out in 5 days) | all                                           | +5% |

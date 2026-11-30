@@ -202,7 +202,6 @@ details ul{line-height:1.7;padding-left:18px}
     </div>
   </div>
   <p class="summary" id="summary">-</p>
-  <p class="shortnote" id="shortNote">Shorting means selling borrowed shares to profit if the price falls. Losses are unlimited if it rises instead, your broker must allow it (margin account), and borrow fees apply. In the 5-year test, shorting these tech stocks only roughly broke even. See PERFORMANCE below.</p>
   <div id="groups"></div>
 
   <div class="sec cols">
@@ -236,9 +235,9 @@ details ul{line-height:1.7;padding-left:18px}
 
   <details class="sec" id="more"><summary>PERFORMANCE, SETTINGS AND RULES</summary>
     <div class="box">
-      <h2>5-YEAR BACKTEST, ONE $10K ACCOUNT PER MODE AND SIDE</h2>
+      <h2>HOW THESE 1-3 WEEK TRADES DID OVER THE LAST 5 YEARS ($10K ACCOUNT)</h2>
       <table><thead><tr><th>MODE</th><th class="l">SIDE</th><th>RETURN / YEAR</th><th>WORST DROP</th><th>WIN RATE</th><th>TRADES</th><th>STRONG AVG</th><th>OTHERS AVG</th></tr></thead><tbody id="bt"></tbody></table>
-      <p class="mut" style="font-size:11.5px">Cash-limited account replay with each mode's position limits, 0.05% slippage, simple returns, no short borrow fees. Avg = average result per trade in R (1R = the amount risked). News, analyst and social filters can't be replayed, so they aren't in these numbers. Past results, not a promise.</p>
+      <p class="mut" style="font-size:11.5px">Every trade is in and out within 3 weeks (Aggressive: 2 weeks, Ultra: 1 week); the 5 years is just how much history was tested. Cash-limited account replay with each mode's position limits, 0.05% slippage, simple returns, no short borrow fees. Avg = average result per trade in R (1R = the amount risked). News, analyst and social filters can't be replayed, so they aren't in these numbers. Past results, not a promise.</p>
     </div>
     <div class="box" style="margin-top:10px">
       <h2>SETTINGS</h2>
@@ -266,7 +265,8 @@ details ul{line-height:1.7;padding-left:18px}
         <li><b>Technical analysis:</b> trend (20/50/200-day averages, ADX), momentum (RSI, MACD), volume, strength vs QQQ, support/resistance and squeezes. Setups: Holy Grail (Raschke), Pullback, TTM Squeeze, 52-week high (O'Neil), 20-day Breakout, NR7 (Crabel), RSI(2) dip (Connors), and their short mirrors.</li>
         <li><b>Analysis:</b> analyst consensus and average price target, revenue growth and forward P/E. Buys are blocked when analysts rate a stock Underperform or Sell; shorts are blocked when they rate it Strong Buy with a 25%+ upside target. Headlines are scored for sentiment, and earnings inside the hold window block a trade.</li>
         <li><b>&#128293; Hot:</b> lots of Reddit chatter that's jumping fast, a top-10 most-mentioned stock, or trending on StockTwits. It's information only; heavy hype often comes right before a reversal, so it doesn't change the signal.</li>
-        <li><b>Modes:</b> Conservative (0.5% risk, strict market filter), Balanced (1%, only leaders that aren't stretched), Aggressive (1.5%, more setups), Ultra (+5% scalps: 3% stop, out within 5 days).</li>
+        <li><b>Holding period:</b> every signal is a swing trade held about 1 to 3 weeks, never long-term. Each one has a sell-by date: you're out at the target, at the stop, or on that date, whichever comes first. Max hold: 3 weeks in Conservative and Balanced, 2 weeks in Aggressive, 1 week in Ultra. Conservative and Balanced skip stocks with earnings inside the hold; Aggressive and Ultra move the sell-by date to before earnings.</li>
+        <li><b>Modes:</b> Conservative (0.5% risk, strict market filter), Balanced (1%, only leaders that aren't stretched), Aggressive (1.5%, more setups), Ultra (+5% scalps: 3% stop, out within 1 week).</li>
         <li><b>SQQQ</b> rises when the Nasdaq falls, so it can only signal while QQQ is below its 50-day. TQQQ and SQQQ are 3x daily ETFs: hold them for days, not weeks, and they are never shorted.</li>
         <li>The bot never places trades.</li>
       </ul>
@@ -369,7 +369,6 @@ function render() {
     m.textContent = st === 'Scalp mode' ? 'ULTRA: IGNORES MARKET FILTER' : 'MARKET ' + st.toUpperCase();
     m.style.color = st === 'Risk-on' ? 'var(--green)' : st === 'Risk-off' ? 'var(--red)' : 'var(--yellow)';
   }
-  $('shortNote').classList.toggle('show', dir !== 'long');
 
   const sc = S.scan || {};
   $('scanBanner').classList.toggle('show', !!sc.running);
@@ -440,7 +439,8 @@ function cardHTML(r, v, live) {
       <span>${word}</span><span>$${n2(r[v.pre + '_entry'])}</span>
       <span>Stop${v.side === 'short' ? ' (buy-stop)' : ''}</span><span class="dn">$${n2(r[v.pre + '_stop'])}</span>
       <span>Target</span><span class="up">$${n2(r[v.pre + '_target'])}</span>
-      <span>Shares</span><span>${esc(r[v.pre + '_shares'])} ($${n0(r[v.pre + '_risk_dollars'])} at risk)</span></div>` : '';
+      <span>Shares</span><span>${esc(r[v.pre + '_shares'])} ($${n0(r[v.pre + '_risk_dollars'])} at risk)</span>
+      ${r[v.pre + '_sell_by'] ? `<span>Sell by</span><span>${esc(day(r[v.pre + '_sell_by']))} (max ${esc(r[v.pre + '_days'])} trading days)</span>` : ''}</div>` : '';
   const kind = r.kind && r.kind !== 'stock' ? `<span class="kind">${esc(r.kind)}</span>` : '';
   const why = whyList(r, v);
   const sideTag = dir === 'both' ? `<span class="tag">${v.side === 'short' ? 'short side' : 'long side'}</span>` : '';

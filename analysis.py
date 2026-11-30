@@ -138,8 +138,8 @@ def analysis_summary(info, price):
         bits.append(f"Analysts: {info['rating']}" + (f" ({info['analysts']})" if info.get("analysts") else ""))
     up = upside(info, price)
     if info.get("target"):
-        bits.append(f"target ${info['target']:,.0f} ({'+' if up and up > 0 else ''}{up:.0f}%)" if up is not None
-                    else f"target ${info['target']:,.0f}")
+        bits.append(f"12-mo target ${info['target']:,.0f} ({'+' if up and up > 0 else ''}{up:.0f}%)" if up is not None
+                    else f"12-mo target ${info['target']:,.0f}")
     if info.get("rev_growth") is not None:
         bits.append(f"revenue {'+' if info['rev_growth'] >= 0 else ''}{100*info['rev_growth']:.0f}% y/y")
     if info.get("fwd_pe"):
